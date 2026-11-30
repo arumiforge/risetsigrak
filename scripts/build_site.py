@@ -15,6 +15,7 @@ from bs4 import BeautifulSoup
 import markdown
 
 from check_site import check
+from dashboard import main_update, render_dashboard
 from ifp_library import render_library
 from site_paths import ACCOUNT_SCRIPT, ICON_LICENSE, IFP_SEARCH, OUTPUT, RESEARCH, ROOT, SEARCH, SITE, STATIC, read_manifest
 
@@ -228,6 +229,8 @@ def render_pages(stage, config, icons):
     shell = Template((SITE / "templates" / "reader.html").read_text(encoding="utf-8"))
     styles = "\n  ".join(f'<link rel="stylesheet" href="assets/styles/{style}.css">' for style in STYLES)
     ui = {name + "_icon": icon for name, icon in icons.items()}
+    dashboard = render_dashboard(by_id)
+    updated = main_update()
     search_index = []
     for page in pages:
         source = (RESEARCH / page["berkas"]).read_text(encoding="utf-8-sig")
@@ -244,9 +247,11 @@ def render_pages(stage, config, icons):
             (stage / IFP_SEARCH).write_text("window.SIGRAK_IFP = " + json.dumps(reference_text, ensure_ascii=False) + ";\n",
                                             encoding="utf-8", newline="\n")
         subtitle = doc.p.extract().decode_contents()
+        home = page["jenis"] == "beranda"
         stage_label = f'Tahap {page["tahap"]}' if page.get("tahap") else ""
         date = f'Diperiksa {page["diperiksa"]}' if page.get("diperiksa") else ""
-        metadata = '<p class="page-meta">' + " · ".join(part for part in (stage_label, subtitle, escape(date)) if part) + "</p>"
+        metadata = ('<p class="page-meta">' + " · ".join(part for part in (stage_label, subtitle, escape(date)) if part)
+                    + (updated if home else "") + "</p>")
         start_index = len(search_index)
         toc = index_sections(doc, page, search_index)
         if ifp_details:
@@ -260,7 +265,6 @@ def render_pages(stage, config, icons):
             link_game_profiles(doc, by_id)
         wrap_tables(doc)
         add_directories(doc, pages, topics)
-        home = page["jenis"] == "beranda"
         topic = topics.get(page.get("topik"))
         crumb_topic = f'<span>{escape(topic)}</span><span aria-hidden="true">/</span>' if topic else ""
         breadcrumb = (f'<nav class="crumbs" aria-label="Jejak navigasi"><a href="index.html">Panduan SIGRAK</a>'
@@ -272,10 +276,16 @@ def render_pages(stage, config, icons):
         if page.get("skrip"):
             features.append(page["skrip"])
         scripts = "\n  ".join(f'<script defer src="assets/scripts/{escape(script)}"></script>' for script in features)
+        start = ""
+        page_styles = styles
+        if home:
+            start = starter_cards(toc, config["mulai"], by_id, icons) + dashboard
+            page_styles += '\n  <link rel="stylesheet" href="assets/styles/features/dashboard.css">'
+            if dashboard:
+                toc.insert(1, '<a href="#cakupan-riset">Cakupan riset</a>')
         values = dict(
-            **ui, styles=styles, scripts=scripts, sidebar=sidebar_for(page, by_id, pages, topics, icons),
-            breadcrumb=breadcrumb, title=escape(title), metadata=metadata, source=source_link,
-            start=starter_cards(toc, config["mulai"], by_id, icons) if home else "",
+            **ui, styles=page_styles, scripts=scripts, sidebar=sidebar_for(page, by_id, pages, topics, icons),
+            breadcrumb=breadcrumb, title=escape(title), metadata=metadata, source=source_link, start=start,
             intro='<p class="intro">Riset pasar dan rancangan aplikasi untuk guru, kepala sekolah, dan pengawas SD/MI di Indonesia.</p>' if home else "",
             toc="".join(toc), article=str(doc), neighbors=neighbors_for(page, pages, icons),
             home_current=' aria-current="page"' if home else "",

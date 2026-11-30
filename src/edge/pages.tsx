@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { BookOpen01Icon } from "@hugeicons/core-free-icons";
 import { loginAction } from "./auth";
 
-function Layout({ title, children }: { title: string; children: ReactNode }) {
+function Layout({ title, children, login = false }: { title: string; children: ReactNode; login?: boolean }) {
   return (
     <html lang="id">
       <head>
@@ -17,7 +17,7 @@ function Layout({ title, children }: { title: string; children: ReactNode }) {
         <link rel="stylesheet" href="/assets/styles/edge.css" />
       </head>
       <body className="edge-screen">
-        <main className="edge-card" data-slot="card">
+        <main className={login ? "edge-card edge-login-card" : "edge-card"} data-slot="card">
           <div className="edge-brand">
             <span className="edge-mark"><HugeiconsIcon icon={BookOpen01Icon} size={20} aria-hidden="true" /></span>
             Riset SIGRAK
@@ -34,22 +34,27 @@ export async function loginPage(
   siteKey: string | null, next: string, status = 200, { error, email }: { error?: string; email?: string } = {},
 ) {
   const stream = await renderToReadableStream(
-    <Layout title="Masuk ke panduan">
-      {error && <p role="alert" className="edge-error">{error}</p>}
+    <Layout title="Masuk ke panduan" login>
       {siteKey ? (
         <>
           <p className="edge-description">Gunakan surel dan kode akses yang diberikan oleh pengelola panduan.</p>
+          {error && <p role="alert" className="edge-error">{error}</p>}
           <form id="login-form" action="/login" method="post" className="edge-form">
             <input type="hidden" name="next" value={next} />
-            <label htmlFor="email">Surel</label>
-            <input id="email" name="email" type="email" autoComplete="username" maxLength={254} defaultValue={email} required />
-            <label htmlFor="code">Kode akses</label>
-            <input id="code" name="code" type="password" autoComplete="current-password" minLength={64} maxLength={64} required />
-            <div className="edge-verification">
+            <div className="edge-field">
+              <label htmlFor="email">Surel</label>
+              <input id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" maxLength={254} defaultValue={email} required />
+            </div>
+            <div className="edge-field">
+              <label htmlFor="code">Kode akses</label>
+              <input id="code" name="code" type="password" autoComplete="current-password" minLength={64} maxLength={64} required />
+            </div>
+            <div className="edge-verification" role="group" aria-labelledby="login-verification-label">
+              <p id="login-verification-label" className="edge-verification-label">Pemeriksaan keamanan</p>
               <div id="login-widget" className="edge-verification-widget" data-sitekey={siteKey} data-action={loginAction} hidden />
               <p id="login-status" className="edge-verification-status" role="status" tabIndex={-1} />
-              <button className="edge-button" type="button" id="login-retry" hidden>Ulangi pemeriksaan</button>
-              <noscript><p>Aktifkan JavaScript untuk menyelesaikan pemeriksaan Turnstile.</p></noscript>
+              <button className="edge-button edge-retry" type="button" id="login-retry" hidden>Coba lagi</button>
+              <noscript><p className="edge-verification-status">Aktifkan JavaScript untuk menyelesaikan pemeriksaan keamanan.</p></noscript>
             </div>
             <button className="edge-button edge-primary" type="submit" aria-describedby="login-status" data-slot="button" disabled>Masuk</button>
           </form>
