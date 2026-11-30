@@ -24,10 +24,12 @@ Di repositori GitHub, buka **Settings → Secrets and variables → Actions**. I
 | `CLOUDFLARE_API_TOKEN` | Secrets | Token Cloudflare dengan izin deploy, D1, dan R2. |
 | `TURNSTILE_SECRET_KEY` | Secrets | Secret Key dari widget Turnstile. |
 | `CLOUDFLARE_ACCOUNT_ID` | Variables atau Secrets | ID akun Cloudflare. |
-| `CLOUDFLARE_D1_DATABASE_ID` | Variables | UUID database D1 produksi. |
-| `CLOUDFLARE_PUBLIC_HOSTNAME` | Variables | Hostname aplikasi yang didaftarkan di Turnstile. |
-| `TURNSTILE_SITE_KEY` | Variables | Site Key publik widget Turnstile. |
+| `CLOUDFLARE_D1_DATABASE_ID` | Variables opsional | Mengganti UUID database D1 produksi. |
+| `CLOUDFLARE_PUBLIC_HOSTNAME` | Variables opsional | Mengganti hostname aplikasi yang didaftarkan di Turnstile. |
+| `TURNSTILE_SITE_KEY` | Variables opsional | Mengganti Site Key publik widget Turnstile. |
 | `CLOUDFLARE_DEPLOY_ENABLED` | Variables | `true` untuk mengaktifkan deploy otomatis ketika `main` berubah. |
+
+Produksi SIGRAK memakai default yang diverifikasi di akun Cloudflare untuk ketiga variabel opsional tersebut. Saat memindahkan aplikasi ke akun atau hostname lain, perbarui variabel yang berubah dan gunakan Secret Key dari widget tujuan. [Konfigurasi produksi](../scripts/production-defaults.json)
 
 Push atau merge ke `main` memicu workflow **Build panduan**. Untuk mencoba deploy sekali setelah mengisi kredensial, pilih **Actions → Build panduan → Run workflow → main**, lalu centang **Deploy ke Cloudflare Workers**. Job build menjalankan pemeriksaan pada PR dan `main`. Job deploy berjalan setelah build lulus pada `main` dengan opsi deploy manual dipilih atau deploy otomatis diaktifkan untuk push. Publikasi memakai artefak yang lulus CI.
 
