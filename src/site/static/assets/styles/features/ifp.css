@@ -25,7 +25,8 @@ article .ifp-concept { background: var(--paper); }
 .ifp-variants > h3 { margin: .85rem 0 .45rem; }
 article .ifp-reference { margin: .38rem 0; padding: 0 .65rem; }
 .ifp-reference:not([open]) > summary { border-bottom: 0; }
-.ifp-reference:target, .ifp-worksheet:target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ifp-reference:has(> .ifp-reference-body:target), .ifp-worksheet:target, .ifp-directory a:target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ifp-directory a { display: block; padding: .38rem .65rem; border-bottom: 1px solid var(--border); }
 .ifp-reference-body { padding: .55rem 0; }
 .ifp-reference-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .ifp-reference-links li { flex: 1 1 14rem; }

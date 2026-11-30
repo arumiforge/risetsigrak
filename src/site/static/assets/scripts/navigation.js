@@ -1,6 +1,20 @@
 (() => {
   const id = key => document.getElementById(key);
   const smallScreen = matchMedia('(max-width:800px)');
+  const header = document.querySelector('.studio-header');
+  const mobileNav = document.querySelector('.mobilebar');
+  function syncMobileOffsets() {
+    if (!smallScreen.matches) return;
+    const headerHeight = header.getBoundingClientRect().height;
+    const navHeight = mobileNav.getBoundingClientRect().height;
+    const root = document.documentElement.style;
+    root.setProperty('--studio-header-size', headerHeight + 'px');
+    root.setProperty('--mobile-nav-size', navHeight + 'px');
+  }
+  const chromeSize = new ResizeObserver(syncMobileOffsets);
+  chromeSize.observe(header);
+  chromeSize.observe(mobileNav);
+  syncMobileOffsets();
   const sideOutline = matchMedia('screen and (min-width:1121px)');
   const outline = id('page-outline');
   const outlineButton = id('outline');

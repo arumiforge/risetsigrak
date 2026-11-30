@@ -16,7 +16,7 @@ import markdown
 
 from check_site import check
 from ifp_library import render_library
-from site_paths import ACCOUNT_SCRIPT, ICON_LICENSE, OUTPUT, RESEARCH, ROOT, SEARCH, SITE, STATIC, read_manifest
+from site_paths import ACCOUNT_SCRIPT, ICON_LICENSE, IFP_SEARCH, OUTPUT, RESEARCH, ROOT, SEARCH, SITE, STATIC, read_manifest
 
 STYLES = ("tokens", "base", "shell", "reading", "features/fieldwork", "features/platforms",
           "features/curriculum", "features/ifp", "features/simulations", "features/print")
@@ -70,14 +70,8 @@ def index_sections(doc, page, search_index):
             if heading:
                 toc.append(f'<a href="#{anchor}">{escape(name)}</a>')
         if element.name == "details" and "ifp-concept" in element.get("class", []):
-            search_index.append({"chapter": page["judul"], "title": element.summary.strong.get_text(" ", strip=True),
-                                 "href": page["alamat"] + "#" + element["id"],
-                                 "body": element.select_one(".ifp-method").get_text(" ", strip=True)})
-            for reference in element.select("details.ifp-reference"):
-                search_index.append({"chapter": page["judul"], "title": reference.summary.strong.get_text(" ", strip=True),
-                                     "href": page["alamat"] + "#" + reference["id"],
-                                     "body": reference.get_text(" ", strip=True)})
-        elif element.name == "details" and {"module-detail", "curriculum-case"}.intersection(element.get("class", [])):
+            continue
+        if element.name == "details" and {"module-detail", "curriculum-case"}.intersection(element.get("class", [])):
             title = element.summary.get_text(" ", strip=True)
             search_index.append({"chapter": page["judul"], "title": title,
                                  "href": page["alamat"] + "#" + element["id"],
@@ -243,14 +237,25 @@ def render_pages(stage, config, icons):
         heading.decompose()
         if page.get("data_kasus"):
             add_curriculum_cases(doc, page["data_kasus"])
-        if page["jenis"] == "profil-game":
-            render_library(doc, RESEARCH / "data")
         convert_links(doc, page["berkas"], by_source)
+        ifp_details = []
+        if page["jenis"] == "profil-game":
+            ifp_details, reference_text, ifp_index = render_library(doc, RESEARCH / "data")
+            (stage / IFP_SEARCH).write_text("window.SIGRAK_IFP = " + json.dumps(reference_text, ensure_ascii=False) + ";\n",
+                                            encoding="utf-8", newline="\n")
         subtitle = doc.p.extract().decode_contents()
         stage_label = f'Tahap {page["tahap"]}' if page.get("tahap") else ""
         date = f'Diperiksa {page["diperiksa"]}' if page.get("diperiksa") else ""
         metadata = '<p class="page-meta">' + " · ".join(part for part in (stage_label, subtitle, escape(date)) if part) + "</p>"
+        start_index = len(search_index)
         toc = index_sections(doc, page, search_index)
+        if ifp_details:
+            insert_at = next(i + 1 for i in range(start_index, len(search_index))
+                             if search_index[i]["href"].endswith("#daftar-konsep-dan-variasi"))
+            search_index[insert_at:insert_at] = [
+                {"chapter": page["judul"], "title": name, "href": page["alamat"] + anchor, "body": description}
+                for name, anchor, description in ifp_index
+            ]
         if page["jenis"] == "katalog":
             link_game_profiles(doc, by_id)
         wrap_tables(doc)
@@ -263,11 +268,11 @@ def render_pages(stage, config, icons):
                       f'<span aria-current="page">{escape(page["judul"])}</span></nav>') if not home else ""
         source_url = page.get("sumber")
         source_link = f'<a href="{escape(source_url)}">{icons["external"]} Sumber utama</a>' if source_url else ""
-        features = ["search-index.js", "reader.js", "navigation.js"]
+        features = ["reader.js", "navigation.js"]
         if page.get("skrip"):
             features.append(page["skrip"])
         scripts = "\n  ".join(f'<script defer src="assets/scripts/{escape(script)}"></script>' for script in features)
-        body = shell.substitute(
+        values = dict(
             **ui, styles=styles, scripts=scripts, sidebar=sidebar_for(page, by_id, pages, topics, icons),
             breadcrumb=breadcrumb, title=escape(title), metadata=metadata, source=source_link,
             start=starter_cards(toc, config["mulai"], by_id, icons) if home else "",
@@ -275,7 +280,17 @@ def render_pages(stage, config, icons):
             toc="".join(toc), article=str(doc), neighbors=neighbors_for(page, pages, icons),
             home_current=' aria-current="page"' if home else "",
         )
-        (stage / page["alamat"]).write_text(body, encoding="utf-8", newline="\n")
+        (stage / page["alamat"]).write_text(shell.substitute(values), encoding="utf-8", newline="\n")
+        for filename, name, key, profile in ifp_details:
+            back = f'{page["alamat"]}#konsep-{escape(key)}'
+            detail = values | dict(
+                title=escape(name), metadata="", toc='<a href="#contoh">Contoh dari sumber</a>',
+                scripts="\n  ".join(f'<script defer src="assets/scripts/{script}"></script>' for script in ("reader.js", "navigation.js")),
+                breadcrumb=(f'<nav class="crumbs" aria-label="Jejak navigasi"><a href="index.html">Panduan SIGRAK</a>'
+                            f'<span aria-hidden="true">/</span><a href="{back}">{escape(page["judul"])}</a></nav>'),
+                article=profile, neighbors=f'<p><a href="{back}">Kembali ke pustaka aktivitas IFP</a></p>',
+            )
+            (stage / filename).write_text(shell.substitute(detail), encoding="utf-8", newline="\n")
     (stage / SEARCH).write_text("window.SIGRAK_SEARCH = " + json.dumps(search_index, ensure_ascii=False) + ";\n",
                                 encoding="utf-8", newline="\n")
 

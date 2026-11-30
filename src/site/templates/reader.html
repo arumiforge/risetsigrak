@@ -33,7 +33,11 @@
         </div>
       </div></header>
       <main id="isi" tabindex="-1">
-        <section id="results" class="results" hidden><h2>Hasil pencarian</h2><p id="count" role="status"></p><ul id="matches"></ul><button id="close-search" type="button">Tutup hasil</button></section>
+        <section id="results" class="results" hidden>
+          <h2>Hasil pencarian</h2><p id="count" role="status"></p><ul id="matches"></ul>
+          <button id="more-search" type="button" aria-controls="matches" hidden></button>
+          <button id="close-search" type="button">Tutup hasil</button>
+        </section>
         $breadcrumb
         <div class="reading-grid">
           <div class="hero"><h1>$title</h1>$intro<div class="actions">$metadata<div class="page-tools">$source<button type="button" id="print">$print_icon Cetak halaman</button></div></div></div>

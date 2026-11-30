@@ -6,8 +6,11 @@
   --muted-background: #f5f7f6;
   --muted-foreground: #56645e;
   --primary: #155e50;
+  --primary-foreground: #ffffff;
   --primary-emphasis: #103d35;
   --accent-background: #e9f3ee;
+  --error-foreground: #921e22;
+  --modal-overlay: rgb(21 30 26 / 50%);
   --border: #dce5e0;
   --ring: #277360;
   --sidebar: #f7f9f8;

@@ -72,7 +72,10 @@ export default worker;
     try { page = await request("/login"); break; } catch { await setTimeout(150); }
   }
   assert.equal(page?.status, 200, workerLog);
-  assert.match(await page.text(), /Masuk ke panduan/);
+  const loginHtml = await page.text();
+  assert.match(loginHtml, /Masuk ke panduan/);
+  assert.match(loginHtml, /<button[^>]*type="submit"[^>]*disabled/);
+  assert.equal((await request("/assets/scripts/login.js")).status, 200);
   const chapter = "/17-sistem-presensi-sekolah.html";
   for (const path of ["/", "/index.html", chapter, "/akun", "/unduh/panduan.zip", "/12-peta-empat-situs.html"]) {
     const response = await request(path);
@@ -81,14 +84,19 @@ export default worker;
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
     await response.body?.cancel();
   }
-  for (const path of ["/assets/scripts/search-index.js", "/assets/scripts/account.js", "/assets/situntas/alur-jurnal.webp"]) {
+  for (const path of ["/assets/scripts/search-index.js", "/assets/scripts/ifp-search.js", "/assets/scripts/account.js", "/assets/situntas/alur-jurnal.webp"]) {
     assert.equal((await request(path)).status, 401, path);
   }
   assert.equal((await request("/assets/styles/edge.css")).status, 200);
   assert.equal((await request("/README.md")).status, 404);
   assert.equal((await request("/%31%37-sistem-presensi-sekolah.html")).status, 404);
   assert.equal((await login({ email, code }, "https://example.com")).status, 403);
-  assert.equal((await login({ email, code })).status, 400);
+  const incomplete = await login({ email, code });
+  assert.equal(incomplete.status, 400);
+  const incompleteHtml = await incomplete.text();
+  assert.match(incompleteHtml, /Selesaikan pemeriksaan Turnstile/);
+  assert.ok(incompleteHtml.includes(`value="${email}"`));
+  assert.ok(!incompleteHtml.includes(code));
   assert.equal((await login({ email, code, "cf-turnstile-response": "invalid" })).status, 400);
 
   const wrong = await login({ email, code: "0".repeat(64), "cf-turnstile-response": dummyChallenge });
@@ -103,7 +111,10 @@ export default worker;
   const reader = await request(chapter, { headers });
   assert.equal(reader.status, 200);
   assert.equal(reader.headers.get("Cache-Control"), "private, no-store");
-  assert.match(await reader.text(), /id="edge-account"/);
+  const readerHtml = await reader.text();
+  assert.match(readerHtml, /id="edge-account"/);
+  assert.match(readerHtml, /href="\/akun"/);
+  assert.doesNotMatch(readerHtml, /src="[^\"]*(?:search-index|account)\.js"/);
   assert.match(await (await request("/akun", { headers })).text(), /uji@example\.com/);
   const index = await request("/assets/scripts/search-index.js", { headers });
   assert.equal(index.status, 200);

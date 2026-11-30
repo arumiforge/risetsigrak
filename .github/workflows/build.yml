@@ -113,6 +113,21 @@ jobs:
           CLOUDFLARE_PUBLIC_HOSTNAME: ${{ steps.publish.outputs.hostname }}
         run: |
           site="https://$CLOUDFLARE_PUBLIC_HOSTNAME"
+          check_status() {
+            local expected="$1" path="$2" actual
+            actual="$(curl --retry 3 --retry-connrefused --max-time 10 --silent --show-error \
+              --output /dev/null --write-out '%{http_code}' "$site$path")"
+            printf '%s %s (harapan %s)\n' "$actual" "$path" "$expected"
+            test "$actual" = "$expected"
+          }
           curl --fail --retry 5 --retry-all-errors --max-time 10 --silent --show-error "$site/login" --output /dev/null
-          test "$(curl --retry 3 --retry-connrefused --max-time 10 --silent --show-error -o /dev/null -w '%{http_code}' "$site/")" = 302
-          test "$(curl --retry 3 --retry-connrefused --max-time 10 --silent --show-error -o /dev/null -w '%{http_code}' "$site/assets/scripts/search-index.js")" = 401
+          check_status 200 /login
+          check_status 200 /assets/scripts/login.js
+          for path in / /17-sistem-presensi-sekolah.html /akun /unduh/panduan.zip; do
+            check_status 302 "$path"
+          done
+          check_status 401 /assets/scripts/search-index.js
+          check_status 401 /assets/scripts/account.js
+          check_status 404 /README.md
+          check_status 404 /docs/CONTEXT.md
+          check_status 404 /src/edge/worker.ts

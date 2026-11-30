@@ -67,3 +67,22 @@ Terdapat **6 temuan terverifikasi** dengan 0 P0, 2 P1, 3 P2, dan 1 P3. Utamakan 
 2. **P2** `$impeccable harden` untuk status Turnstile dan pemulihan formulir masuk.
 3. **P2** `$impeccable optimize` untuk muatan awal indeks, dialog akun, dan katalog.
 4. **P3** `$impeccable document` untuk token warna semantik, lalu `$impeccable polish` setelah perbaikan diuji.
+
+## Audit ulang di Codex Cloud
+
+30 November 2026 · Impeccable 4.12.0 · perbandingan dengan baseline `c208415`
+
+**Integritas implementasi lulus.** Pembaca tetap memakai kerangka, navigasi, dan tema terang yang sama untuk 40 bab. Enam temuan baseline ditangani. Skor teknis berikut didasarkan pada pengamatan Chromium dan pemeriksaan sumber.
+
+| Dimensi | Baseline | Audit ulang | Bukti |
+| --- | ---: | ---: | --- |
+| Aksesibilitas | 2/4 | 3/4 | Fokus isi tetap terlihat pada 608 langkah Tab dan 608 langkah Shift+Tab di lima tampilan pada tiga konfigurasi. Escape mengembalikan fokus dari panel bab, pencarian, dan dialog akun. Axe-core melaporkan nol pelanggaran pada 21 pemindaian pembaca, login, dan dialog. |
+| Performa | 2/4 | 3/4 | Permintaan awal untuk indeks pencarian dan modul akun turun dari sekitar 257 KB transfer gabungan menjadi nol pada pembaca. Kueri “guru” mulai dari 20 dari 262 hasil. HTML awal katalog turun dari 987.319 ke 495.904 byte. DOM katalog statis Chromium turun dari 15.301 ke 4.861 elemen pada pengukuran yang sama. |
+| Tema | 3/4 | 3/4 | Teks galat dan overlay dialog kini memakai token semantik di tema terang bersama. |
+| Responsivitas | 2/4 | 3/4 | Semua 40 bab muat pada 320 dan 1.440 px pada ukuran standar. Semua bab juga muat pada 320 px dengan ukuran font akar 200%, termasuk logotipe dan input pencarian. |
+| Integritas implementasi | 3/4 | 4/4 | Login menunggu token dan memberi status pemuatan, kegagalan, kedaluwarsa, dan percobaan ulang. Server tetap memvalidasi token serta mempertahankan surel pada galat yang sesuai. Rincian IFP tersedia per konsep dan tautan akun tetap membuka halaman akun bila JavaScript dimatikan. |
+| **Total** | **12/20** | **16/20** | **Baik.** |
+
+- Detektor menghasilkan tiga anotasi sumber dan 437 anotasi build. Pada kumpulan 40 bab yang setara dengan baseline, jumlah anotasi build tetap 197. Sebanyak 240 anotasi tambahan mengulang pola font dan border pada 120 halaman rincian IFP. Tiga keluarga aturan sama dengan baseline. Pemeriksaan visual meninjau katalog di 320 dan 1.440 px.
+- Chromium dengan akun uji D1 pada 320, 390, dan 1.440 px memakai respons widget serta Siteverify terkontrol untuk memeriksa penundaan submit, kegagalan, percobaan ulang, kedaluwarsa, dialog Radix, unduhan arsip R2, dan logout. Worker juga diuji untuk penolakan permintaan tanpa token dan pencabutan sesi.
+- Arsip diekstrak dan diuji di Chromium tanpa akses jaringan luar melalui server loopback. Pencarian, filter IFP, unduhan catatan lapangan, dan tautan ke rincian lulus. Jangkar rujukan lama mengantar ke rincian dengan JavaScript dan menyediakan tautan ketika JavaScript dimatikan. Kebijakan Chromium di Cloud memblokir navigasi `file://` langsung. Simulasi ukuran teks memakai CSS. Perangkat fisik dan pembaca layar belum diuji.
