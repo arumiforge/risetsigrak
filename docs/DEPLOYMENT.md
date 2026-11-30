@@ -27,9 +27,9 @@ Di repositori GitHub, buka **Settings → Secrets and variables → Actions**. I
 | `CLOUDFLARE_D1_DATABASE_ID` | Variables | UUID database D1 produksi. |
 | `CLOUDFLARE_PUBLIC_HOSTNAME` | Variables | Hostname aplikasi yang didaftarkan di Turnstile. |
 | `TURNSTILE_SITE_KEY` | Variables | Site Key publik widget Turnstile. |
-| `CLOUDFLARE_DEPLOY_ENABLED` | Variables | `true` untuk mengaktifkan job deploy. |
+| `CLOUDFLARE_DEPLOY_ENABLED` | Variables | `true` untuk mengaktifkan deploy otomatis ketika `main` berubah. |
 
-Push atau merge ke `main` memicu workflow **Build panduan**. Untuk percobaan pertama setelah mengisi kredensial, pilih **Actions → Build panduan → Run workflow → main**. Job build menjalankan pemeriksaan pada PR dan `main`. Job deploy berjalan setelah build lulus pada `main` dengan variabel deploy aktif. Publikasi memakai artefak yang lulus CI.
+Push atau merge ke `main` memicu workflow **Build panduan**. Untuk mencoba deploy sekali setelah mengisi kredensial, pilih **Actions → Build panduan → Run workflow → main**, lalu centang **Deploy ke Cloudflare Workers**. Job build menjalankan pemeriksaan pada PR dan `main`. Job deploy berjalan setelah build lulus pada `main` dengan opsi deploy manual dipilih atau deploy otomatis diaktifkan untuk push. Publikasi memakai artefak yang lulus CI.
 
 Setiap deploy membuat konfigurasi sementara, menerapkan migrasi D1, mengunggah ZIP ke `panduan/<SHA-commit>.zip`, lalu menerbitkan Worker dengan Secret Key Turnstile. Kunci verifikasi diperiksa di server dan hanya menerima hostname produksi serta aksi `login`. Kredensial Cloudflare dipakai GitHub Actions untuk publikasi. Login pengguna berlangsung di aplikasi tanpa Cloudflare Access. [Validasi Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) · [Migrasi D1](https://developers.cloudflare.com/d1/reference/migrations/) · [Akses R2 dari Worker](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
 
