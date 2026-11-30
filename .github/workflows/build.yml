@@ -120,7 +120,18 @@ jobs:
             printf '%s %s (harapan %s)\n' "$actual" "$path" "$expected"
             test "$actual" = "$expected"
           }
-          curl --fail --retry 5 --retry-all-errors --max-time 10 --silent --show-error "$site/login" --output /dev/null
+          live_login="$RUNNER_TEMP/sigrak-login-public.js"
+          for attempt in {1..12}; do
+            if curl --fail --max-time 10 --compressed --silent --show-error "$site/assets/scripts/login.js" \
+              --output "$live_login" && cmp -s browser/assets/scripts/login.js "$live_login"; then
+              break
+            fi
+            if [[ "$attempt" == 12 ]]; then
+              echo '::error::Aset login dari build ini belum tersedia di hostname produksi.'
+              exit 1
+            fi
+            sleep 5
+          done
           check_status 200 /login
           check_status 200 /assets/scripts/login.js
           for path in / /17-sistem-presensi-sekolah.html /akun /unduh/panduan.zip; do
