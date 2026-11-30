@@ -6,7 +6,7 @@ from posixpath import normpath
 from urllib.parse import unquote, urlsplit
 
 from bs4 import BeautifulSoup
-from site_paths import ICON_LICENSE, OUTPUT, SEARCH, STATIC, read_manifest
+from site_paths import ACCOUNT_SCRIPT, ICON_LICENSE, OUTPUT, SEARCH, STATIC, read_manifest
 
 ASSET_TYPES = {".avif", ".css", ".gif", ".ico", ".jpeg", ".jpg", ".js", ".png", ".svg", ".webp", ".woff2"}
 LICENSES = {"assets/situntas/lisensi-lucide.txt", ICON_LICENSE}
@@ -23,14 +23,14 @@ def check(root=OUTPUT):
     errors = []
     pages = read_manifest()["halaman"]
     chapters = {page["alamat"] for page in pages}
-    expected = chapters | {SEARCH, ICON_LICENSE}
+    expected = chapters | {SEARCH, ICON_LICENSE, ACCOUNT_SCRIPT}
     expected.update(path.relative_to(STATIC).as_posix() for path in STATIC.rglob("*") if path.is_file())
     actual = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
     for name in sorted(expected - actual):
         errors.append(f"Berkas hasil build hilang: {name}")
     for name in sorted(actual - expected):
         errors.append(f"Berkas hasil build di luar manifest: {name}")
-    for name in sorted(actual - chapters - LICENSES - {"404.html", "_redirects"}):
+    for name in sorted(actual - chapters - LICENSES - {"404.html"}):
         path = PurePosixPath(name)
         if not name.startswith("assets/") or path.suffix not in ASSET_TYPES:
             errors.append(f"Berkas sumber atau aset tak didukung: {name}")

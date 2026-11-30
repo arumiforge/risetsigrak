@@ -2,7 +2,11 @@
 
 Panduan interaktif untuk menelaah kebutuhan guru, kepala sekolah, dan pengawas SD/MI di Indonesia. Panduan mencakup riset pasar, rancangan alur SIGRAK, pustaka permainan IFP, praktik KOSP, dan instrumen riset lapangan.
 
-## Buka panduan
+## Terbitkan panduan
+
+Siapkan Cloudflare dan GitHub melalui dashboard. GitHub Actions membangun panduan, menjalankan migrasi, mengunggah arsip, menerbitkan Worker, dan menyediakan workflow undangan akun. [Tutorial deploy tanpa instalasi lokal](docs/DEPLOYMENT.md)
+
+## Pengembangan lokal opsional
 
 Gunakan Node.js 24 dan Python 3.12. Dari akar repo:
 
@@ -10,9 +14,12 @@ Gunakan Node.js 24 dan Python 3.12. Dari akar repo:
 npm ci
 python -m pip install --requirement requirements.txt
 npm run build
+npm run db:local
+npm run account -- grant operator@example.com --local
+npm run dev
 ```
 
-Buka `browser/index.html` langsung di browser. Untuk memeriksa rute dan respons Cloudflare secara lokal, jalankan `npm run dev` dan buka alamat yang diberikan Wrangler. `npm run check` mengulang pemeriksaan keluaran yang sudah dibangun.
+Buka alamat loopback dari Wrangler dan masuk dengan kode yang dicetak perintah `grant`. Untuk membaca hasil lokal secara luring, buka `browser/index.html`. `npm run check` mengulang pemeriksaan keluaran build. Lihat tutorial penyiapan D1, R2, Turnstile, dan deploy otomatis. [Panduan Cloudflare Workers](docs/DEPLOYMENT.md)
 
 ## Struktur repo
 
@@ -28,11 +35,13 @@ Buka `browser/index.html` langsung di browser. Untuk memeriksa rute dan respons 
 | `src/site/` | Manifest bab, templat HTML, gaya, skrip browser, dan aset publik |
 | `scripts/` | Pembangun, perender data IFP, pemeriksaan HTML, dan perakit ikon |
 | `docs/` | Konteks, progres, tugas, dan panduan deploy |
-| `browser/` | Keluaran build lokal dan satu-satunya direktori aset yang dikirim ke Worker |
+| `src/edge/` | Worker Hono, autentikasi, dan komponen React |
+| `migrations/` | Skema akun dan sesi D1 |
+| `browser/` | Aset panduan dan salinan HTML yang bisa dibaca luring |
 
 Edit sumber di `research/` atau `src/site/`. Daftarkan bab baru, urutan, serta skripnya di [manifest halaman](src/site/pages.json). Build akan merender Markdown sebagai HTML dan memeriksa tautan halaman, jangkar, serta berkas keluaran. Bagian isi panduan tetap dapat dibaca ketika JavaScript dimatikan. Pencarian, filter, simulasi, dan formulir interaktif menggunakan JavaScript lokal.
 
-Antarmuka statis mengadaptasi pola [Shadcn Studio](https://github.com/shadcnstudio/shadcn-studio). Ikon dipilih dari [Hugeicons Free](https://github.com/hugeicons/hugeicons) saat build. Aset referensi desain yang tersedia di folder lokal bersifat opsional.
+Antarmuka statis mengadaptasi pola [Shadcn Studio](https://github.com/shadcnstudio/shadcn-studio). Kontrol akun memakai Radix Dialog. Ikon pembaca dan login berasal dari [Hugeicons Free](https://github.com/hugeicons/hugeicons). Aset referensi desain yang tersedia di folder lokal bersifat opsional.
 
 ## Lanjutkan dari sesi cloud
 

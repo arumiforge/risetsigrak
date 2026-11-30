@@ -4,13 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: panduan-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   WRANGLER_SEND_METRICS: 'false'
@@ -24,14 +21,86 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/build-site
-      - name: Periksa sintaks JavaScript
+      - name: Periksa tipe dan sintaks JavaScript
         run: |
+          npm run check:types
           for script in browser/assets/scripts/*.js; do node --check "$script"; done
       - name: Periksa paket Cloudflare Workers
         run: npm run deploy:check
+      - name: Uji login, D1 dan R2 pada Worker lokal
+        run: npm run check:edge
       - name: Simpan pratinjau HTML
         uses: actions/upload-artifact@v7
         with:
           name: panduan-sigrak
           path: browser/
           if-no-files-found: error
+
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: cloudflare-risetsigrak
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: npm ci
+      - run: python -m pip install --requirement requirements.txt
+      - uses: actions/download-artifact@v7
+        with:
+          name: panduan-sigrak
+          path: browser/
+      - name: Migrasi D1, unggah arsip R2, dan deploy Worker
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_PUBLIC_HOSTNAME: ${{ vars.CLOUDFLARE_PUBLIC_HOSTNAME }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          RELEASE_ID: ${{ github.sha }}
+        run: |
+          current_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$current_sha" != "$RELEASE_ID" ]]; then
+            echo "Commit ini sudah digantikan oleh main yang lebih baru."
+            exit 0
+          fi
+          unset GH_TOKEN
+          : "${CLOUDFLARE_API_TOKEN:?Tambahkan GitHub secret CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Tambahkan CLOUDFLARE_ACCOUNT_ID}"
+          : "${TURNSTILE_SECRET_KEY:?Tambahkan GitHub secret TURNSTILE_SECRET_KEY}"
+          npm run config:production
+          npm run archive -- "$RUNNER_TEMP/panduan.zip"
+          npx --no-install wrangler d1 migrations apply DB --remote --config .wrangler.production.json
+          npx --no-install wrangler r2 object put "risetsigrak-releases/panduan/$RELEASE_ID.zip" \
+            --remote --config .wrangler.production.json --file "$RUNNER_TEMP/panduan.zip" --content-type application/zip
+          sigrak_secrets=$(mktemp "$RUNNER_TEMP/sigrak-secrets.XXXXXX")
+          trap 'rm -f "$sigrak_secrets"' EXIT
+          node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY}))' "$sigrak_secrets"
+          npm run deploy -- --secrets-file "$sigrak_secrets"
+          echo 'published=true' >> "$GITHUB_OUTPUT"
+      - name: Periksa batas login di produksi
+        if: steps.publish.outputs.published == 'true'
+        env:
+          CLOUDFLARE_PUBLIC_HOSTNAME: ${{ vars.CLOUDFLARE_PUBLIC_HOSTNAME }}
+        run: |
+          site="https://$CLOUDFLARE_PUBLIC_HOSTNAME"
+          curl --fail --retry 5 --retry-all-errors --max-time 10 --silent --show-error "$site/login" --output /dev/null
+          test "$(curl --retry 3 --retry-connrefused --max-time 10 --silent --show-error -o /dev/null -w '%{http_code}' "$site/")" = 302
+          test "$(curl --retry 3 --retry-connrefused --max-time 10 --silent --show-error -o /dev/null -w '%{http_code}' "$site/assets/scripts/search-index.js")" = 401

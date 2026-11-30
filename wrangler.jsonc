@@ -1,10 +1,37 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "risetsigrak",
+  "main": "./src/edge/worker.ts",
   "compatibility_date": "2026-11-29",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
   "assets": {
+    "binding": "ASSETS",
     "directory": "./browser",
+    "run_worker_first": true,
     "html_handling": "none",
-    "not_found_handling": "404-page"
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "MODE": "development",
+    "RELEASE_ID": "local"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "risetsigrak",
+    "database_id": "00000000-0000-4000-8000-000000000000",
+    "migrations_dir": "./migrations"
+  }],
+  "r2_buckets": [{
+    "binding": "RELEASES",
+    "bucket_name": "risetsigrak-releases"
+  }],
+  "triggers": {
+    "crons": ["17 20 * * *"]
   }
 }
