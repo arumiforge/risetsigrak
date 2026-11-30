@@ -1,5 +1,6 @@
 (() => {
   const filters = document.getElementById('filter-profil-game');
+  const indexAddress = new URL('ifp-search.js', document.currentScript.src);
   const search = filters.querySelector('input[type="search"]');
   const source = document.getElementById('ifp-sumber');
   const format = document.getElementById('ifp-bentuk');
@@ -15,6 +16,8 @@
   const pageSize = 24;
   let currentPage = 0;
   let matches = [];
+  let referenceText;
+  let loading = false;
 
   const normalize = value => value.toLocaleLowerCase('id').normalize('NFD')
     .replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ');
@@ -44,7 +47,6 @@
         item, format: item.dataset.bentuk, sources: item.dataset.sumber.split(' '),
         grades: item.dataset.jenjang.split(' '), curriculum: item.dataset.kurikulum === 'ya',
         subjects: subjectLabels.filter(([pattern]) => pattern.test(normalize(item.dataset.mapel))).map(([, label]) => label),
-        text: normalize(item.textContent),
       })),
       visibleEntries: [], limit: referenceLimit,
     };
@@ -52,7 +54,7 @@
       const firstNew = group.visibleEntries[group.limit]?.item;
       group.limit += referenceLimit;
       showReferences(group);
-      firstNew?.querySelector('summary, a')?.focus();
+      firstNew?.focus();
     });
     return group;
   });
@@ -87,6 +89,10 @@
 
   function applyFilters() {
     const keywords = normalize(search.value).trim().split(/\s+/).filter(Boolean);
+    if (keywords.length && !referenceText) {
+      if (!loading) loadIndex();
+      return;
+    }
     matches = concepts.filter(group => {
       group.limit = referenceLimit;
       if (family.value && group.family !== family.value) return false;
@@ -96,12 +102,33 @@
         && (!grade.value || entry.grades.includes(grade.value))
         && (!subject.value || entry.subjects.includes(subject.value))
         && (!curriculum.checked || entry.curriculum)
-        && keywords.every(word => group.text.includes(word) || entry.text.includes(word))
+        && keywords.every(word => group.text.includes(word) || referenceText.get(entry.item.id)?.includes(word))
       ));
       return group.visibleEntries.length > 0;
     });
     currentPage = 0;
     showPage();
+  }
+
+  function loadIndex() {
+    loading = true;
+    status.textContent = 'Memuat indeks pustaka…';
+    const script = document.createElement('script');
+    script.src = indexAddress.href;
+    function finish() {
+      loading = false;
+      script.remove();
+      if (!window.SIGRAK_IFP) {
+        if (search.value.trim()) status.textContent = 'Indeks gagal dimuat. Ubah pencarian untuk mencoba lagi.';
+        return;
+      }
+      referenceText = new Map(Object.entries(window.SIGRAK_IFP).map(([id, body]) => [id, normalize(body)]));
+      delete window.SIGRAK_IFP;
+      applyFilters();
+    }
+    script.addEventListener('load', finish, { once: true });
+    script.addEventListener('error', finish, { once: true });
+    document.head.append(script);
   }
 
   function resetFilters() {
@@ -115,14 +142,15 @@
     const target = document.getElementById(location.hash.slice(1));
     const card = target?.closest('.ifp-concept');
     if (!card) return;
+    if (target.matches('.ifp-directory a')) {
+      location.replace(target.href);
+      return;
+    }
     const group = concepts.find(concept => concept.card === card);
-    if (!matches.includes(group) || (target !== card && !group.visibleEntries.some(entry => entry.item === target))) resetFilters();
+    if (!matches.includes(group)) resetFilters();
     currentPage = Math.floor(matches.indexOf(group) / pageSize);
-    const index = group.visibleEntries.findIndex(entry => entry.item === target);
-    if (index >= group.limit) group.limit = index + 1;
     showPage();
     card.open = true;
-    if (target instanceof HTMLDetailsElement) target.open = true;
     target.scrollIntoView({ block: 'start' });
   }
 

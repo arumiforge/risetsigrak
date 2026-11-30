@@ -5,7 +5,7 @@ article .flowline { list-style: none; padding: 0; }
 article .flowline li { border: 1px solid var(--border); background: var(--canvas); border-radius: var(--radius); padding: .32rem .6rem; margin: 0; font-size: .88rem; counter-increment: step; }
 .flowline li::before { content: counter(step) ". "; font-weight: 700; color: var(--accent); }
 #case-demo { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 1.2rem 0; }
-#case-demo fieldset { margin: 0; border: 0; border-bottom: 1px solid var(--border); padding: .65rem 1rem 1rem; display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; background: var(--canvas); }
+#case-demo fieldset { margin: 0; min-width: 0; border: 0; border-bottom: 1px solid var(--border); padding: .65rem 1rem 1rem; display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; background: var(--canvas); }
 #case-demo legend { float: left; width: 100%; padding: 0; font-weight: 650; }
 #case-demo label { min-width: 0; font-size: .88rem; color: var(--muted); }
 #case-demo select { display: block; max-width: 100%; margin-top: .2rem; padding: .43rem .62rem; color: var(--ink); }

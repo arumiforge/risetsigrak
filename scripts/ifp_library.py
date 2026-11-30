@@ -5,13 +5,14 @@ import json
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
+from site_paths import ifp_detail_name, read_ifp_library
 
 
 def definition_list(entries):
     return "<dl>" + "".join(f"<div><dt>{escape(label)}</dt><dd>{escape(value)}</dd></div>" for label, value in entries) + "</dl>"
 
 
-def render_reference(record, sources, digied):
+def reference_metadata(record, sources):
     links = record["sumber"]
     publishers = list(dict.fromkeys(link["id"] for link in links))
     source_names = " · ".join(sources[key]["nama"] for key in publishers)
@@ -24,11 +25,17 @@ def render_reference(record, sources, digied):
     }
     if record.get("kurikulum"):
         attributes["data-kurikulum"] = "ya"
-    attrs = " ".join(f'{name}="{escape(value)}"' for name, value in attributes.items())
+    return metadata, attributes
+
+
+def render_reference(record, sources, digied):
+    links = record["sumber"]
+    metadata, _ = reference_metadata(record, sources)
+    identifier = escape(record["id"])
 
     if record["bentuk"] == "Lembar kerja" and len(links) == 1:
         url = escape(links[0]["url"])
-        return (f'<div class="ifp-worksheet" id="{escape(record["id"])}" {attrs}>'
+        return (f'<div class="ifp-worksheet" id="{identifier}">'
                 f'<a href="{url}">{escape(record["nama"])}</a><small>{escape(metadata)}</small></div>')
 
     profile = digied.get(record.get("digied"))
@@ -58,13 +65,13 @@ def render_reference(record, sources, digied):
         label = escape(related["nama"])
         source_links.append(f'<li><a href="{href}">{label}</a></li>')
     links_html = "".join(source_links)
-    return (f'<details class="ifp-reference" id="{escape(record["id"])}" {attrs}>'
+    return (f'<details class="ifp-reference">'
             f'<summary><strong>{escape(record["nama"])}</strong><small>{escape(metadata)}</small></summary>'
-            f'<div class="ifp-reference-body">{content}<ul class="ifp-reference-links">{links_html}</ul></div></details>')
+            f'<div class="ifp-reference-body" id="{identifier}">{content}<ul class="ifp-reference-links">{links_html}</ul></div></details>')
 
 
 def render_library(doc, root):
-    data = json.loads((root / "pustaka-ifp.json").read_text(encoding="utf-8"))
+    data = read_ifp_library()
     digied = {row["id"]: row for row in json.loads((root / "rincian-permainan.json").read_text(encoding="utf-8"))}
     sources = data["sumber"]
     concepts = {row["id"]: row for row in data["konsep"]}
@@ -105,6 +112,9 @@ def render_library(doc, root):
         "Bahan baca/tonton", "Lembar kerja", "Panduan guru", "Rujukan platform",
     ))}
     cards = []
+    details = []
+    reference_text = {}
+    indexed = []
     for key, concept in concepts.items():
         variants = groups[key]
         if not variants:
@@ -115,12 +125,30 @@ def render_library(doc, root):
             ("Bukti yang dicatat", "bukti"), ("Adaptasi untuk kelas", "alih"),
         ))
         ordered = sorted(variants, key=lambda row: format_order.get(row["bentuk"], len(format_order)))
-        entries = "".join(render_reference(row, sources, digied) for row in ordered)
+        detail_name = ifp_detail_name(key)
+        entries = []
+        directory = []
+        method_text = BeautifulSoup(method, "html.parser").get_text(" ", strip=True)
+        indexed.append((concept["nama"], f'#konsep-{key}', method_text))
+        for row in ordered:
+            rendered = render_reference(row, sources, digied)
+            entries.append(rendered)
+            reference_text[row["id"]] = body = BeautifulSoup(rendered, "html.parser").get_text(" ", strip=True)
+            if row["bentuk"] != "Lembar kerja" or len(row["sumber"]) != 1:
+                indexed.append((row["nama"], f'#{row["id"]}', body))
+            _, attributes = reference_metadata(row, sources)
+            attrs = " ".join(f'{name}="{escape(value)}"' for name, value in attributes.items())
+            identifier = escape(row["id"])
+            directory.append(f'<a id="{identifier}" href="{detail_name}#{identifier}" {attrs}>{escape(row["nama"])}</a>')
+        details.append((detail_name, concept["nama"], key,
+                        f'<div class="ifp-method">{method}</div><h2 id="contoh">Contoh dari sumber</h2>' + "".join(entries)))
         cards.append(f'<details class="module-detail ifp-concept" id="konsep-{escape(key)}" data-kelompok="{family}">'
                      f'<summary><strong>{name}</strong><small>{family} · <span data-ifp-count>{len(variants)}</span> rujukan</small></summary>'
                      f'<div class="ifp-method">{method}</div><div class="ifp-variants">'
-                     f'<h3>Contoh dari sumber</h3>{entries}</div></details>')
+                     f'<h3>Contoh dari sumber</h3><p><a href="{detail_name}">Buka semua rincian konsep</a></p>'
+                     f'<div class="ifp-directory">{"".join(directory)}</div></div></details>')
     insert_nodes(doc.find(id="daftar-profil-game"), "".join(cards))
+    return details, reference_text, indexed
 
 
 def insert_nodes(slot, html):

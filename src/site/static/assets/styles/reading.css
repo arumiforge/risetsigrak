@@ -6,11 +6,12 @@
   margin: 0 0 1rem;
   color: var(--muted);
   font-size: .8rem;
+  overflow-wrap: anywhere;
 }
-.crumbs a { text-decoration: none; white-space: nowrap; }
+.crumbs a { text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 .crumbs [aria-current] { font-weight: 600; color: var(--foreground); }
-.hero { padding-bottom: 1.05rem; border-bottom: 1px solid var(--border); min-width: 0; }
+.hero { padding-bottom: 1.05rem; border-bottom: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
 .intro { margin: -.06em 0 .85em; color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.15rem); }
 .actions {
   display: flex;
@@ -88,7 +89,7 @@
   .page-tools :is(a, button) { min-height: 44px; }
 }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem .8rem; padding: .8rem .9rem; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); }
-.filters label, .filters span { font-size: .85rem; color: var(--muted); }
+.filters label, .filters span { min-width: 0; max-width: 100%; font-size: .85rem; color: var(--muted); }
 .filters input, .filters select { display: block; max-width: 100%; margin-top: .24rem; padding: .42rem .58rem; }
 .filters span { padding-bottom: .4rem; }
 article .directory { padding: 0; list-style: none; }
@@ -97,6 +98,7 @@ article .directory { padding: 0; list-style: none; }
 .endnav { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; padding-top: .85rem; border-top: 1px solid var(--border); }
 .endnav a { display: flex; align-items: center; gap: .6rem; justify-content: space-between; flex: 1 1 185px; padding: .62rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; }
 .endnav a:hover { background: var(--tint); }
+.endnav a > span { min-width: 0; overflow-wrap: anywhere; }
 .endnav small, .endnav strong { display: block; }
 .endnav small { color: var(--muted); margin-bottom: .12rem; }
 .results { margin: 0 0 1.2rem; padding: .95rem 1rem; background: var(--canvas); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius); }

@@ -8,16 +8,19 @@ import { accountPage, loginPage } from "./pages";
 type Session = { email: string; tokenHash: string };
 const app = new Hono<{ Bindings: Bindings; Variables: { session: Session } }>({ strict: true });
 const chapterPaths = new Set(manifest.halaman.map(page => "/" + page.alamat));
+const isReaderPage = (path: string) => chapterPaths.has(path) || /^\/ifp-konsep-[a-z0-9-]+\.html$/.test(path);
 const oldChapter = "/12-peta-empat-situs.html";
 const archivePath = "/unduh/panduan.zip";
-const sharedStyles = new Set(["tokens.css", "base.css", "edge.css"].map(name => "/assets/styles/" + name));
+const publicAssets = new Set([
+  "/assets/styles/tokens.css", "/assets/styles/base.css", "/assets/styles/edge.css", "/assets/scripts/login.js",
+]);
 const unixTime = () => Math.floor(Date.now() / 1000);
 const readMethod = (method: string) => method === "GET" || method === "HEAD";
 
 function safeNext(value: unknown) {
   if (typeof value !== "string" || value.length > 1024 || /[\\\u0000-\u0020]/.test(value)) return "/";
   const [path] = value.split(/[?#]/, 1);
-  return path === "/" || path === "/akun" || path === oldChapter || path === archivePath || chapterPaths.has(path)
+  return path === "/" || path === "/akun" || path === oldChapter || path === archivePath || isReaderPage(path)
     ? value : "/";
 }
 
@@ -66,21 +69,26 @@ app.post("/login", bodyLimit({ maxSize: 8192 }), async c => {
     return c.text("Formulir tidak dapat dibaca.", 400);
   }
   const next = safeNext(form.get("next"));
-  const email = form.get("email");
+  const address = form.get("email");
+  const email = typeof address === "string" && address.length <= 254 ? address.trim() : "";
   const code = form.get("code");
   const challenge = form.get("cf-turnstile-response");
-  if (typeof email !== "string" || email.length > 254 || !email.trim() || typeof code !== "string" ||
-      !validCode(code.trim()) || typeof challenge !== "string" || !challenge || challenge.length > 2048) {
-    return loginPage(keys.site, next, 400, "Periksa surel, kode akses, dan pemeriksaan Turnstile.");
+  const loginError = (status: number, error: string) =>
+    loginPage(keys.site, next, status, { error, email: email.includes("@") ? email : undefined });
+  if (!email || typeof code !== "string" || !validCode(code.trim())) {
+    return loginError(400, "Periksa surel dan kode akses.");
+  }
+  if (typeof challenge !== "string" || !challenge || challenge.length > 2048) {
+    return loginError(400, "Selesaikan pemeriksaan Turnstile sebelum masuk.");
   }
   let verified: boolean;
   try {
     verified = await verifyTurnstile(c.env, keys.secret, challenge);
   } catch {
-    return loginPage(keys.site, next, 503, "Pemeriksaan Turnstile sedang tidak tersedia. Coba lagi.");
+    return loginError(503, "Pemeriksaan Turnstile sedang tidak tersedia. Coba lagi.");
   }
   if (!verified) {
-    return loginPage(keys.site, next, 400, "Pemeriksaan Turnstile belum berhasil. Coba lagi.");
+    return loginError(400, "Pemeriksaan Turnstile belum berhasil. Coba lagi.");
   }
   const token = newToken();
   const tokenHash = await sha256(token);
@@ -88,9 +96,9 @@ app.post("/login", bodyLimit({ maxSize: 8192 }), async c => {
   const previous = getCookie(c, cookie);
   const insert = c.env.DB.prepare(
     "INSERT INTO sessions (token_hash, account_id, expires_at) SELECT ?, id, ? FROM accounts WHERE email = ? AND access_hash = ? AND active = 1",
-  ).bind(tokenHash, unixTime() + sessionAge, email.trim().toLowerCase(), await sha256(code.trim()));
+  ).bind(tokenHash, unixTime() + sessionAge, email.toLowerCase(), await sha256(code.trim()));
   const result = await insert.run();
-  if (!result.meta.changes) return loginPage(keys.site, next, 401, "Surel atau kode akses tidak sesuai.");
+  if (!result.meta.changes) return loginError(401, "Surel atau kode akses tidak sesuai.");
   if (previous && validCode(previous)) {
     await c.env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(previous)).run();
   }
@@ -104,8 +112,8 @@ app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   const method = c.req.method;
   const path = url.pathname;
-  if (readMethod(method) && sharedStyles.has(path)) return c.env.ASSETS.fetch(c.req.raw);
-  const page = path === "/" || chapterPaths.has(path) || path === oldChapter || path === "/akun";
+  if (readMethod(method) && publicAssets.has(path)) return c.env.ASSETS.fetch(c.req.raw);
+  const page = path === "/" || isReaderPage(path) || path === oldChapter || path === "/akun";
   const asset = path.startsWith("/assets/");
   if (!(readMethod(method) && (page || asset || path === archivePath)) && !(path === "/logout" && method === "POST")) {
     return c.notFound();
@@ -156,12 +164,12 @@ app.get("*", async c => {
   const url = new URL(c.req.url);
   if (url.pathname === "/") url.pathname = "/index.html";
   const response = await c.env.ASSETS.fetch(new Request(url, c.req.raw));
-  if (!response.ok || !chapterPaths.has(url.pathname) || !response.body) return response;
+  if (!response.ok || !isReaderPage(url.pathname) || !response.body) return response;
   const email = c.get("session").email;
-  // A React account control is added at the edge. The offline build keeps its regular reader.
+  // The signed-in reader gets an account link that reader.js enhances on demand.
   return new HTMLRewriter()
     .on("head", { element(element) {
-      element.append('<link rel="stylesheet" href="/assets/styles/edge.css"><script type="module" src="/assets/scripts/account.js"></script>', { html: true });
+      element.append('<link rel="stylesheet" href="/assets/styles/edge.css">', { html: true });
     } })
     .on("#chapters", { element(element) {
       element.before('<div id="edge-account"><a class="edge-button edge-account-trigger" href="/akun">Akun</a></div>', { html: true });

@@ -11,7 +11,7 @@ button { padding: .4em .8em; }
 button:hover { background: var(--canvas); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
-.skip { position: fixed; inset: .5rem auto auto .5rem; z-index: 50; transform: translateY(-160%); background: var(--paper); padding: .55rem .8rem; }
+.skip { position: fixed; inset: .5rem auto auto .5rem; max-inline-size: calc(100% - 1rem); z-index: 50; transform: translateY(-160%); background: var(--paper); padding: .55rem .8rem; }
 .skip:focus { transform: none; }
 article { font-size: 1rem; line-height: 1.72; overflow-wrap: anywhere; }
 article p { margin: .8em 0 1.1em; }

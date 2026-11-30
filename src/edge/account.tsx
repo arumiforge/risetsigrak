@@ -1,21 +1,38 @@
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Dialog from "@radix-ui/react-dialog";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Download01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Download01Icon } from "@hugeicons/core-free-icons";
 
-const mount = document.getElementById("edge-account");
-if (mount) {
-  const email = document.body.dataset.accountEmail;
-  createRoot(mount).render(
-    <Dialog.Root>
-      <Dialog.Trigger className="edge-button edge-account-trigger" data-slot="button">
-        <HugeiconsIcon icon={UserCircleIcon} size={18} aria-hidden="true" /> Akun
-      </Dialog.Trigger>
+let dialogOpen = false;
+
+export function openAccount(trigger: HTMLAnchorElement) {
+  if (dialogOpen) return;
+  dialogOpen = true;
+  const mount = document.createElement("div");
+  document.body.appendChild(mount);
+  const root = createRoot(mount);
+  root.render(<AccountDialog trigger={trigger} remove={() => {
+    root.unmount();
+    mount.remove();
+    dialogOpen = false;
+  }} />);
+}
+
+function AccountDialog({ trigger, remove }: { trigger: HTMLAnchorElement; remove: () => void }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="edge-overlay" data-slot="dialog-overlay" />
-        <Dialog.Content className="edge-card edge-dialog" data-slot="dialog-content">
+        <Dialog.Content className="edge-card edge-dialog" data-slot="dialog-content" onCloseAutoFocus={event => {
+          event.preventDefault();
+          const target = trigger.getClientRects().length ? trigger : document.getElementById("show-nav");
+          target?.focus();
+          remove();
+        }}>
           <Dialog.Title>Akun</Dialog.Title>
-          <Dialog.Description className="edge-description">{email}</Dialog.Description>
+          <Dialog.Description className="edge-description">{document.body.dataset.accountEmail}</Dialog.Description>
           <Dialog.Close className="edge-button edge-dialog-close" aria-label="Tutup">
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </Dialog.Close>
@@ -29,6 +46,6 @@ if (mount) {
           </div>
         </Dialog.Content>
       </Dialog.Portal>
-    </Dialog.Root>,
+    </Dialog.Root>
   );
 }
