@@ -7,6 +7,7 @@ SITE = ROOT / "src" / "site"
 RESEARCH = ROOT / "research"
 STATIC = SITE / "static"
 OUTPUT = ROOT / "browser"
+ACCOUNT_SCRIPT = "assets/scripts/account.js"
 SEARCH = "assets/scripts/search-index.js"
 ICON_LICENSE = "assets/licenses/hugeicons.txt"
 

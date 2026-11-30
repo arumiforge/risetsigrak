@@ -55,7 +55,7 @@
     if (smallScreen.matches && event.target.closest('a')) outline.open = false;
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.body.classList.contains('menu-open')) toggle(false);
+    if (e.key === 'Escape' && !e.defaultPrevented && document.body.classList.contains('menu-open')) toggle(false);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       id('search').focus();

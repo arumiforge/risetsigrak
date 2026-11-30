@@ -1,24 +1,83 @@
-# Build dan deploy Cloudflare Workers
+# Jalankan dan deploy Riset SIGRAK di Cloudflare Workers
 
-## Pratinjau lokal dan CI
+Hono menjalankan aplikasi di edge. Worker memeriksa sesi sebelum menyajikan bab, indeks pencarian, gambar, skrip, dan arsip. React merender halaman masuk dan akun. Kontrol akun di pembaca memakai Radix Dialog, pola komponen Shadcn Studio, dan Hugeicons. D1 menyimpan akun undangan dan sesi. R2 menyimpan ZIP panduan luring. Login memakai kode akses acak per akun dan validasi Turnstile di server.
 
-Ikuti langkah pemasangan di [README](../README.md), lalu jalankan:
+Build, tes, deploy, dan pengelolaan akun produksi bisa dijalankan dari GitHub Actions. Lakukan penyiapan awal melalui dashboard Cloudflare dan GitHub.
+
+## 1. Siapkan sumber daya Cloudflare
+
+1. Masuk ke akun Cloudflare tujuan. Ambil **Account ID** dari **Workers & Pages** atau daftar akun.
+2. Buka **Workers & Pages → D1 → Create database**. Buat database bernama `risetsigrak` dan salin **Database ID**. Workflow akan menerapkan migrasi.
+3. Buka **R2 Object Storage → Create bucket**. Buat bucket `risetsigrak-releases`. Biarkan akses publik `r2.dev` dan custom domain bucket nonaktif. Worker akan membaca arsip melalui binding `RELEASES`.
+4. Tentukan satu hostname untuk panduan. Untuk penyiapan awal, aktifkan subdomain akun `workers.dev` di **Workers & Pages** dan gunakan `risetsigrak.<subdomain-akun>.workers.dev`. Jika memakai domain sendiri, pilih hostname pada zone Cloudflare milik akun yang sama. Konfigurasi deploy mendaftarkannya sebagai **Custom Domain Worker**.
+5. Buka **Turnstile → Add widget**, pilih mode **Managed**, dan daftarkan hostname langkah 4. Salin **Site Key** serta **Secret Key**. Masukkan hostname saja, tanpa `https://` atau path.
+6. Di **My Profile → API Tokens → Create Token**, buat token khusus akun tujuan. Beri izin akun **Workers Scripts: Edit**, **D1: Edit**, dan **Workers R2 Storage: Edit**. Untuk Custom Domain, siapkan juga izin zona yang diperlukan Wrangler untuk membaca zone dan mengelola rute Workers pada zone tujuan. Simpan nilai token di pengelola rahasia.
+
+Rujukan pengaturan Cloudflare. [GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [Token API](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) · [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [Hostname Turnstile](https://developers.cloudflare.com/turnstile/additional-configuration/hostname-management/)
+
+## 2. Isi kredensial dan aktifkan deploy GitHub
+
+Di repositori GitHub, buka **Settings → Secrets and variables → Actions**. Isi semua nilai berikut. Aktifkan variabel deploy terakhir.
+
+| Nama | Tempat | Isi |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Secrets | Token Cloudflare dengan izin deploy, D1, dan R2. |
+| `TURNSTILE_SECRET_KEY` | Secrets | Secret Key dari widget Turnstile. |
+| `CLOUDFLARE_ACCOUNT_ID` | Variables atau Secrets | ID akun Cloudflare. |
+| `CLOUDFLARE_D1_DATABASE_ID` | Variables | UUID database D1 produksi. |
+| `CLOUDFLARE_PUBLIC_HOSTNAME` | Variables | Hostname aplikasi yang didaftarkan di Turnstile. |
+| `TURNSTILE_SITE_KEY` | Variables | Site Key publik widget Turnstile. |
+| `CLOUDFLARE_DEPLOY_ENABLED` | Variables | `true` untuk mengaktifkan job deploy. |
+
+Push atau merge ke `main` memicu workflow **Build panduan**. Untuk percobaan pertama setelah mengisi kredensial, pilih **Actions → Build panduan → Run workflow → main**. Job build menjalankan pemeriksaan pada PR dan `main`. Job deploy berjalan setelah build lulus pada `main` dengan variabel deploy aktif. Publikasi memakai artefak yang lulus CI.
+
+Setiap deploy membuat konfigurasi sementara, menerapkan migrasi D1, mengunggah ZIP ke `panduan/<SHA-commit>.zip`, lalu menerbitkan Worker dengan Secret Key Turnstile. Kunci verifikasi diperiksa di server dan hanya menerima hostname produksi serta aksi `login`. Kredensial Cloudflare dipakai GitHub Actions untuk publikasi. Login pengguna berlangsung di aplikasi tanpa Cloudflare Access. [Validasi Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) · [Migrasi D1](https://developers.cloudflare.com/d1/reference/migrations/) · [Akses R2 dari Worker](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
+
+## 3. Undang pengguna pertama dari GitHub
+
+Setelah deploy pertama lulus, buat kode akses acak 64 karakter dari himpunan `0123456789abcdef` menggunakan pengelola kata sandi. Jika generatornya tidak mendukung himpunan karakter tersebut, buka konsol DevTools pada halaman GitHub yang Anda gunakan dan jalankan satu ekspresi berikut. Simpan hasilnya di pengelola kata sandi.
+
+```js
+Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("")
+```
+
+1. Di **Settings → Secrets and variables → Actions**, tambahkan secret `SIGRAK_ACCOUNT_EMAIL` berisi surel pengguna dan secret `SIGRAK_INVITE_CODE` berisi kode acak tadi.
+2. Di **Actions → Kelola akun SIGRAK → Run workflow**, pilih cabang `main` dan aksi `grant`. Workflow memakai token Cloudflare dan database D1 dari langkah 2. Workflow menyimpan hash kode di D1.
+3. Setelah job lulus, hapus kedua secret sementara. Sampaikan kode kepada pengguna lewat kanal pribadi. Pengguna masuk dengan surel dan kode tersebut. Sesi berakhir setelah delapan jam atau ketika pengguna keluar.
+
+Untuk mengganti kode, ulangi `grant` dengan kode acak baru. Untuk mencabut akses, isi `SIGRAK_ACCOUNT_EMAIL`, pilih aksi `revoke`, lalu hapus secret sementara setelah job lulus. Penggantian kode dan pencabutan akses juga mengakhiri sesi yang sedang aktif. Siapkan pasangan secret untuk satu pengguna setiap kali dan tunggu job selesai sebelum menggantinya untuk pengguna lain. [Workflow akun](../.github/workflows/accounts.yml) · [Menjalankan workflow manual](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+## 4. Periksa produksi dan siapkan pemulihan
+
+1. Buka hostname produksi dalam jendela privat. URL utama dan URL bab harus mengarah ke halaman masuk. Indeks pencarian langsung di `/assets/scripts/search-index.js` harus merespons 401. Berkas sumber seperti `/README.md` harus merespons 404.
+2. Masuk lewat `/17-sistem-presensi-sekolah.html` dengan akun undangan. Selesaikan Turnstile dan pastikan browser kembali ke bab yang diminta. Periksa pencarian, menu ponsel, dan dialog **Akun**.
+3. Unduh ZIP dari akun dan buka `index.html` setelah ekstraksi. Arsip dapat dibaca luring setelah disimpan di perangkat. Kelola salinan sesuai kebutuhan akses tim.
+4. Keluar dan buka ulang URL bab atau unduhan. Permintaan perlu masuk kembali. Uji pencabutan akun dengan sesi yang masih aktif.
+5. Jika deploy gagal, lihat langkah pertama yang gagal di **Actions**. Periksa token, akun tujuan, ukuran paket, ID D1, dan hostname widget sesuai langkah itu. Untuk rollback kode dari **Workers & Pages → risetsigrak → Deployments**, pertahankan ZIP versi aktif dan versi yang ingin dipulihkan. Skema D1 perlu tetap kompatibel dengan versi aplikasi yang dipulihkan. Tinjau objek arsip lama sebelum membersihkan bucket.
+
+Repo GitHub saat ini dapat dibaca publik. Login membatasi akses ke situs Worker. Ubah visibilitas repo juga jika naskah sumber perlu menjadi privat.
+
+## Pengembangan lokal opsional
+
+Pasang Node.js 24 dan Python 3.12. Dari akar repo, jalankan:
 
 ```sh
+npm ci
+python -m pip install --requirement requirements.txt
 npm run build
-npm run check
-npm run deploy:check
+npm run db:local
+npm run account -- grant operator@example.com --local
 npm run dev
 ```
 
-`deploy:check` adalah simulasi paket tanpa kredensial Cloudflare. `dev` menjalankan Worker lokal. Rute `/` menyajikan ringkasan melalui `_redirects`, alamat bab `.html` tetap berfungsi, dan rute yang hilang mendapat status 404. Alamat lama `/12-peta-empat-situs.html` mengarah ke `/12-peta-situs-riset.html`.
+Buka `http://localhost:8787` atau alamat loopback yang ditampilkan Wrangler. Hot reload mengikuti perubahan Worker. Jalankan ulang `npm run build` setelah mengubah naskah atau aset pembaca. Gunakan surel contoh dan kode yang dicetak oleh perintah `grant`. Turnstile lokal memakai kunci uji resmi Cloudflare. D1 dan R2 lokal berada di `.wrangler/state/`.
 
-Workflow [Build panduan](../.github/workflows/build.yml) berjalan pada push ke `main` dan pull request. Keluaran valid muncul sebagai artefak `panduan-sigrak`. Build dan deploy berbagi langkah pemasangan Node.js 24, Python 3.12, serta dependensi terkunci. Direktori `browser/` berisi halaman HTML, indeks pencarian hasil render, dan aset yang disiapkan untuk web.
+Untuk menguji unduhan luring di Worker lokal:
 
-## Peluncuran
+```sh
+npm run archive -- .wrangler/panduan.zip
+npx --no-install wrangler r2 object put risetsigrak-releases/panduan/local.zip \
+  --local --file .wrangler/panduan.zip --content-type application/zip
+```
 
-1. Di GitHub, buka **Settings → Secrets and variables → Actions**. Simpan `CLOUDFLARE_API_TOKEN` sebagai secret yang memiliki izin edit Workers di akun tujuan. Simpan `CLOUDFLARE_ACCOUNT_ID` sebagai variable atau secret. Cloudflare menyediakan panduan [menjalankan Wrangler dengan GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) dan [membuat token API](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/).
-2. Buka **Actions → Deploy Cloudflare Workers → Run workflow**, lalu pilih `main`. Workflow memakai nama Worker `risetsigrak` dari [wrangler.jsonc](../wrangler.jsonc). Periksa nama ini terhadap Worker yang sudah ada di akun tujuan.
-3. Buka alamat yang dicatat Wrangler. Periksa `/`, `/rincian-permainan.html`, `/16-kosp-terapan-indonesia-2026.html`, dan `/wawancara-berdasarkan-peran.html`. Uji pencarian dan pastikan `/README.md` serta `/docs/CONTEXT.md` mengembalikan 404.
-
-Jalankan deploy ketika publikasi sudah diputuskan. Push ke `main` hanya memicu build. Workflow deploy ada di [deploy.yml](../.github/workflows/deploy.yml).
+`npm run check:types` memeriksa TypeScript. `npm run deploy:check` menguji paket Worker tanpa kredensial. `npm run check:edge` membuat D1 dan R2 lokal sementara, menjalankan Wrangler, dan mengganti balasan Siteverify dengan respons terkontrol. Uji widget dan Siteverify sungguhan dilakukan saat memeriksa URL produksi.

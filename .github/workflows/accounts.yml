@@ -1,0 +1,56 @@
+name: Kelola akun SIGRAK
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Pilih grant untuk memberi akses atau revoke untuk mencabutnya
+        required: true
+        type: choice
+        options:
+          - grant
+          - revoke
+
+permissions:
+  contents: read
+
+jobs:
+  account:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: sigrak-production-accounts
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Siapkan konfigurasi D1 produksi
+        env:
+          CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_PUBLIC_HOSTNAME: ${{ vars.CLOUDFLARE_PUBLIC_HOSTNAME }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          RELEASE_ID: ${{ github.sha }}
+        run: npm run config:production
+      - name: Terapkan perubahan akses
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCOUNT_ACTION: ${{ inputs.action }}
+          SIGRAK_ACCOUNT_EMAIL: ${{ secrets.SIGRAK_ACCOUNT_EMAIL }}
+          SIGRAK_INVITE_CODE: ${{ inputs.action == 'grant' && secrets.SIGRAK_INVITE_CODE || '' }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Tambahkan GitHub secret CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Tambahkan CLOUDFLARE_ACCOUNT_ID}"
+          : "${SIGRAK_ACCOUNT_EMAIL:?Tambahkan GitHub secret SIGRAK_ACCOUNT_EMAIL}"
+          case "$ACCOUNT_ACTION" in
+            grant) npm run --silent account -- grant "$SIGRAK_ACCOUNT_EMAIL" --remote --code-from-env ;;
+            revoke) npm run --silent account -- revoke "$SIGRAK_ACCOUNT_EMAIL" --remote ;;
+            *) exit 2 ;;
+          esac

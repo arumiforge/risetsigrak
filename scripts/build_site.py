@@ -16,7 +16,7 @@ import markdown
 
 from check_site import check
 from ifp_library import render_library
-from site_paths import ICON_LICENSE, OUTPUT, RESEARCH, ROOT, SEARCH, SITE, STATIC, read_manifest
+from site_paths import ACCOUNT_SCRIPT, ICON_LICENSE, OUTPUT, RESEARCH, ROOT, SEARCH, SITE, STATIC, read_manifest
 
 STYLES = ("tokens", "base", "shell", "reading", "features/fieldwork", "features/platforms",
           "features/curriculum", "features/ifp", "features/simulations", "features/print")
@@ -330,6 +330,7 @@ def build():
         license_path.parent.mkdir(parents=True, exist_ok=True)
         license_path.write_text(package_license.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         render_pages(stage, read_manifest(), icons)
+        subprocess.run(["node", "scripts/bundle_account.mjs", str(stage / ACCOUNT_SCRIPT)], cwd=ROOT, check=True)
         result = check(stage)
         publish(stage, previous)
     print(result)

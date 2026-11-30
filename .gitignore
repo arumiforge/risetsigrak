@@ -5,3 +5,6 @@
 /.venv/
 /.wrangler/
 __pycache__/
+/.wrangler.production.json
+/.dev.vars*
+/.env*
