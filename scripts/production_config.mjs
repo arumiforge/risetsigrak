@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
+const defaults = JSON.parse(readFileSync(new URL("./production-defaults.json", import.meta.url), "utf8"));
 function required(name, pattern) {
-  const value = process.env[name]?.trim();
+  const value = process.env[name]?.trim() || defaults[name];
   if (!value || !pattern.test(value)) throw new Error(`Nilai ${name} belum tersedia atau salah format.`);
   return value;
 }
