@@ -34,8 +34,6 @@ jobs:
       - name: Siapkan konfigurasi D1 produksi
         env:
           CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
-          CLOUDFLARE_PUBLIC_HOSTNAME: ${{ vars.CLOUDFLARE_PUBLIC_HOSTNAME }}
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           RELEASE_ID: ${{ github.sha }}
         run: npm run config:production
       - name: Terapkan perubahan akses
