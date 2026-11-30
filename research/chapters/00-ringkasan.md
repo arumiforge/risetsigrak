@@ -15,6 +15,8 @@
 
 ## Laporan bertahap
 
+[Bandingkan metode presensi sekolah dan biaya tiga tahun](17-sistem-presensi-sekolah.md), termasuk cara memakai perangkat yang sudah ada serta pilihan integrasi dengan jurnal dan rekap.
+
 [Buka riwayat riset](riwayat-riset.md) untuk melihat tahapan penelitian dan penambahan panduan.
 
 ## Semua halaman
