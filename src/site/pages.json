@@ -30,6 +30,11 @@
       "uraian": "Bandingkan tujuh game dan coba alur bukti belajar di SIGRAK."
     },
     {
+      "id": "sistem-presensi-sekolah",
+      "judul": "Bandingkan cara presensi sekolah",
+      "uraian": "Periksa metode, biaya tiga tahun, dan pilihan integrasi web untuk SD dan MI."
+    },
+    {
       "id": "panduan-riset-lapangan",
       "judul": "Siapkan kunjungan lapangan",
       "uraian": "Pilih panduan wawancara, tugas observasi, dan lembar catatan."
@@ -102,6 +107,16 @@
       "jenis": "riset",
       "tahap": 6,
       "uraian": "Temuan dari sebelas studi dan kemungkinan adaptasi."
+    },
+    {
+      "id": "sistem-presensi-sekolah",
+      "berkas": "chapters/17-sistem-presensi-sekolah.md",
+      "alamat": "17-sistem-presensi-sekolah.html",
+      "judul": "Sistem presensi sekolah",
+      "topik": "praktik",
+      "jenis": "riset",
+      "tahap": 17,
+      "uraian": "Manual, QR, barcode, RFID dan wajah dengan simulasi biaya, integrasi web, serta uji lapangan."
     },
     {
       "id": "aturan-dan-kewenangan",
