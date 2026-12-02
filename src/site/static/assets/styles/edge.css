@@ -31,15 +31,28 @@
 .edge-account-section h2 { margin-bottom: .9rem; font-size: 1.125rem; }
 .edge-account-section .edge-form button { justify-self: start; }
 .edge-field-help { margin: -.35rem 0 0; color: var(--muted-foreground); font-size: .875rem; }
-.edge-verification { display: grid; gap: .45rem; }
-.edge-verification-widget { min-height: 140px; }
-.edge-verification-status { margin: 0; color: var(--muted-foreground); }
+.edge-login-card { width: min(100%, 29rem); padding: clamp(1rem, 4.8vw, 2.25rem); }
+.edge-login-card h1 { font-size: clamp(1.65rem, 4.8vw, 2rem); letter-spacing: -.03em; }
+.edge-login-card .edge-brand { margin-block-end: 1.5rem; }
+.edge-login-card .edge-description { margin-block: .5rem 1.5rem; }
+.edge-login-card .edge-error { margin: 0 0 1rem; padding: .65rem .8rem; border: 1px solid currentColor; border-radius: var(--radius); }
+.edge-login-card .edge-form { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.edge-field { display: grid; gap: .35rem; }
+.edge-field label, .edge-verification-label { margin: 0; font-size: .9375rem; font-weight: 650; }
+.edge-field input:not([type="hidden"]) { min-height: 2.75rem; padding: .45rem .75rem; border-color: color-mix(in srgb, var(--muted-foreground) 65%, var(--border)); caret-color: var(--primary); }
+.edge-verification { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-block-start: .1rem; }
+.edge-verification-widget[data-size="flexible"] { min-height: 65px; }
+.edge-verification-widget[data-size="compact"] { min-height: 140px; }
+.edge-verification-status { margin: 0; color: var(--muted-foreground); font-size: .875rem; }
+.edge-verification-status:empty { position: absolute; }
 .edge-verification-status[data-state="error"] { color: var(--error-foreground); }
 .edge-button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.45rem; padding: .38rem .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .edge-button:hover { background: var(--accent-background); }
 .edge-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 .edge-primary:hover { background: var(--primary-emphasis); }
 .edge-button:disabled { background: var(--muted-background); color: var(--muted-foreground); border-color: var(--border); cursor: default; }
+.edge-login-card .edge-form .edge-button { min-height: 2.75rem; }
+.edge-retry { justify-self: start; }
 .edge-account-actions form > button { width: 100%; }
 #edge-account { padding: .2rem 0 .6rem; }
 .edge-account-trigger { width: 100%; justify-content: flex-start; }

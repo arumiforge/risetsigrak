@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { BookOpen01Icon } from "@hugeicons/core-free-icons";
 import { loginAction } from "./auth";
 
-function Layout({ title, children, account = false }: { title: string; children: ReactNode; account?: boolean }) {
+function Layout({ title, children, page }: { title: string; children: ReactNode; page: "login" | "account" }) {
   return (
     <html lang="id">
       <head>
@@ -17,7 +17,7 @@ function Layout({ title, children, account = false }: { title: string; children:
         <link rel="stylesheet" href="/assets/styles/edge.css" />
       </head>
       <body className="edge-screen">
-        <main className={account ? "edge-card edge-account-page" : "edge-card"} data-slot="card">
+        <main className={page === "login" ? "edge-card edge-login-card" : "edge-card edge-account-page"} data-slot="card">
           <div className="edge-brand">
             <span className="edge-mark"><HugeiconsIcon icon={BookOpen01Icon} size={20} aria-hidden="true" /></span>
             Riset SIGRAK
@@ -36,23 +36,28 @@ export async function loginPage(
   const needsChallenge = siteKey !== null;
   const loginAvailable = needsChallenge || status !== 503;
   const stream = await renderToReadableStream(
-    <Layout title="Masuk ke panduan">
+    <Layout title="Masuk ke panduan" page="login">
+      {loginAvailable && <p className="edge-description">Gunakan surel undangan jika belum mengganti nama pengguna.</p>}
       {error && <p role="alert" className="edge-error">{error}</p>}
       {loginAvailable ? (
         <>
-          <p className="edge-description">Gunakan surel undangan jika belum mengganti nama pengguna.</p>
           <form id="login-form" action="/login" method="post" className="edge-form">
             <input type="hidden" name="next" value={next} />
-            <label htmlFor="username">Nama pengguna atau surel</label>
-            <input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} defaultValue={username} required />
-            <label htmlFor="password">Kata sandi atau kode akses</label>
-            <input id="password" name="password" type="password" autoComplete="current-password" maxLength={256} required />
+            <div className="edge-field">
+              <label htmlFor="username">Nama pengguna atau surel</label>
+              <input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} defaultValue={username} required />
+            </div>
+            <div className="edge-field">
+              <label htmlFor="password">Kata sandi atau kode akses</label>
+              <input id="password" name="password" type="password" autoComplete="current-password" maxLength={256} required />
+            </div>
             {needsChallenge && (
-              <div className="edge-verification">
+              <div className="edge-verification" role="group" aria-labelledby="login-verification-label">
+                <p id="login-verification-label" className="edge-verification-label">Pemeriksaan keamanan</p>
                 <div id="login-widget" className="edge-verification-widget" data-sitekey={siteKey} data-action={loginAction} hidden />
                 <p id="login-status" className="edge-verification-status" role="status" tabIndex={-1} />
-                <button className="edge-button" type="button" id="login-retry" hidden>Ulangi pemeriksaan</button>
-                <noscript><p>Aktifkan JavaScript untuk menyelesaikan pemeriksaan Turnstile.</p></noscript>
+                <button className="edge-button edge-retry" type="button" id="login-retry" hidden>Coba lagi</button>
+                <noscript><p className="edge-verification-status">Aktifkan JavaScript untuk menyelesaikan pemeriksaan keamanan.</p></noscript>
               </div>
             )}
             <button className="edge-button edge-primary" type="submit" aria-describedby={needsChallenge ? "login-status" : undefined} data-slot="button" disabled={needsChallenge}>Masuk</button>
@@ -79,7 +84,7 @@ export async function accountPage(
   status = 200,
 ) {
   const stream = await renderToReadableStream(
-    <Layout title="Akun" account>
+    <Layout title="Akun" page="account">
       <p className="edge-description">{username}</p>
       <div className="edge-account-actions">
         <a className="edge-button" href="/unduh/panduan.zip">Unduh panduan luring</a>
