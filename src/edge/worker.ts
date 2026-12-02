@@ -288,9 +288,9 @@ app.get("*", async c => {
     .on("head", { element(element) {
       element.append('<link rel="stylesheet" href="/assets/styles/edge.css">', { html: true });
     } })
-    .on("#chapters", { element(element) {
+    .on(".studio-header .bar", { element(element) {
       const label = session ? "Akun" : "Masuk";
-      element.before(`<div id="edge-account"><a class="edge-button edge-account-trigger" href="/akun">${label}</a></div>`, { html: true });
+      element.append(`<a id="edge-account" class="edge-button" href="/akun">${label}</a>`, { html: true });
     } });
   if (session) reader.on("body", { element(element) {
     element.setAttribute("data-account-email", session.username);

@@ -6,6 +6,7 @@
 - Build, pemeriksaan tipe, uji Worker D1 dan R2, simulasi deploy Wrangler, dan pengelolaan peran akun melalui CLI lokal lulus. Chromium pada 320 dan 1.440 px menguji dialog akun, perubahan kredensial, kedua pengaturan, dan keluar. Impeccable hanya menandai penggunaan font Geist yang sudah dipakai bersama.
 - Widget Turnstile asli memberikan token di Chromium. Worker lokal gagal menjangkau Siteverify karena resolusi DNS langsung. Uji Worker dengan Siteverify terkontrol lulus untuk token hilang, salah, dan dipakai ulang. Uji alur produksi masih menunggu sesi yang diizinkan. [Daftar tugas](TASKS.md)
 - Konflik PR dashboard dengan pengaturan akun di `main` diselesaikan. Build, pemeriksaan tipe, uji Worker lokal, dan simulasi deploy lulus. Chromium pada 320 dan 1.280 px memeriksa ukuran widget Turnstile dengan respons terkontrol, login tanpa JavaScript saat Turnstile nonaktif, grafik beranda, serta panel akun. [PR dashboard](https://github.com/arumiforge/risetsigrak/pull/8)
+- Tautan **Akun** pindah ke bagian atas pembaca. Dialog akun membuka formulir lewat **Ganti kata sandi**. Uji Chromium pada 320, 390, dan 1.280 px memeriksa akses saat sidebar tertutup. Akun biasa berhasil mengganti kata sandi dan masuk kembali tanpa JavaScript.
 
 ## 30 November 2026
 
