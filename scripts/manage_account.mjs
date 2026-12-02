@@ -4,13 +4,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const [action, rawEmail, target, codeOption, ...extra] = process.argv.slice(2);
+const [action, rawEmail, target, ...options] = process.argv.slice(2);
 const email = rawEmail?.trim().toLowerCase();
-const codeFromEnv = codeOption === "--code-from-env";
+const codeFromEnv = options.includes("--code-from-env");
+const admin = options.includes("--admin");
 if (!["grant", "revoke"].includes(action) || !email || email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["--local", "--remote"].includes(target) || extra.length ||
-    (codeOption !== undefined && (!codeFromEnv || action !== "grant"))) {
-  console.error("Pemakaian: npm run account -- grant|revoke surel@example.com --local|--remote [--code-from-env]");
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["--local", "--remote"].includes(target) ||
+    options.length !== Number(codeFromEnv) + Number(admin) || (options.length > 0 && action !== "grant")) {
+  console.error("Pemakaian: npm run account -- grant|revoke surel@example.com --local|--remote [--code-from-env] [--admin]");
   process.exit(2);
 }
 
@@ -24,9 +25,10 @@ const code = action === "grant" ? (codeFromEnv ? suppliedCode : randomBytes(32).
 const value = "'" + email.replaceAll("'", "''") + "'";
 const digest = code ? createHash("sha256").update(code).digest("hex") : null;
 const sql = code ? `
-INSERT INTO accounts (email, access_hash) VALUES (${value}, '${digest}')
-ON CONFLICT(email) DO UPDATE SET access_hash = excluded.access_hash, active = 1;`
-  : `UPDATE accounts SET active = 0 WHERE email = ${value};`;
+INSERT INTO accounts (email, access_hash, is_admin) VALUES (${value}, '${digest}', ${Number(admin)})
+ON CONFLICT(email) DO UPDATE SET access_hash = excluded.access_hash, active = 1,
+  is_admin = MAX(accounts.is_admin, excluded.is_admin);`
+  : `UPDATE accounts SET active = 0, is_admin = 0 WHERE email = ${value};`;
 const revokeSessions = `DELETE FROM sessions WHERE account_id = (SELECT id FROM accounts WHERE email = ${value});`;
 const config = target === "--remote" ? ".wrangler.production.json" : "wrangler.jsonc";
 const folder = mkdtempSync(join(tmpdir(), "sigrak-access-"));

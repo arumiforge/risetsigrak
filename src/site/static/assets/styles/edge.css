@@ -20,10 +20,17 @@
 .edge-brand { display: flex; align-items: center; gap: .65rem; font-weight: 650; margin-bottom: 1.35rem; }
 .edge-mark { display: grid; place-items: center; color: var(--primary-foreground); background: var(--primary); width: 2rem; height: 2rem; border-radius: var(--radius); }
 .edge-description { margin: .6rem 0 1.15rem; color: var(--muted-foreground); }
-.edge-error { margin: .75rem 0; color: var(--error-foreground); }
+.edge-error, .edge-notice { margin: .75rem 0; }
+.edge-error { color: var(--error-foreground); }
 .edge-form, .edge-account-actions { display: grid; gap: .75rem; }
 .edge-form label { font-weight: 600; margin-bottom: -.55rem; }
-.edge-form input:not([type="hidden"]) { width: 100%; min-height: 2.65rem; border: 1px solid var(--border); border-radius: var(--radius); padding: .45rem .65rem; background: var(--background); }
+.edge-form input:not([type="hidden"]), .edge-form select { width: 100%; min-height: 2.65rem; border: 1px solid var(--border); border-radius: var(--radius); padding: .45rem .65rem; background: var(--background); }
+.edge-account-page { width: min(100%, 36rem); }
+.edge-account-page .edge-account-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.edge-account-section { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.35rem; }
+.edge-account-section h2 { margin-bottom: .9rem; font-size: 1.125rem; }
+.edge-account-section .edge-form button { justify-self: start; }
+.edge-field-help { margin: -.35rem 0 0; color: var(--muted-foreground); font-size: .875rem; }
 .edge-verification { display: grid; gap: .45rem; }
 .edge-verification-widget { min-height: 140px; }
 .edge-verification-status { margin: 0; color: var(--muted-foreground); }
@@ -39,3 +46,7 @@
 .edge-overlay { position: fixed; inset: 0; z-index: 100; background: var(--modal-overlay); }
 .edge-dialog { position: fixed; z-index: 101; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
 .edge-dialog-close { position: absolute; top: .65rem; right: .65rem; padding: .4rem; min-height: 2rem; }
+
+@media (max-width: 24rem) {
+  .edge-account-page .edge-account-actions { display: grid; }
+}
