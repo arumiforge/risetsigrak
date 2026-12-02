@@ -1,5 +1,11 @@
 # Progres Riset SIGRAK
 
+## 2 Desember 2026
+
+- Panel **Akun** menerima perubahan nama pengguna dan kata sandi. Administrator dapat mengubah akses pembaca dan status Turnstile secara terpisah. D1 menyimpan pilihan tersebut dengan login dan Turnstile aktif pada instalasi awal. [Panduan deploy](DEPLOYMENT.md)
+- Build, pemeriksaan tipe, uji Worker D1 dan R2, simulasi deploy Wrangler, dan pengelolaan peran akun melalui CLI lokal lulus. Chromium pada 320 dan 1.440 px menguji dialog akun, perubahan kredensial, kedua pengaturan, dan keluar. Impeccable hanya menandai penggunaan font Geist yang sudah dipakai bersama.
+- Widget Turnstile asli memberikan token di Chromium. Worker lokal gagal menjangkau Siteverify karena resolusi DNS langsung. Uji Worker dengan Siteverify terkontrol lulus untuk token hilang, salah, dan dipakai ulang. Uji alur produksi masih menunggu sesi yang diizinkan. [Daftar tugas](TASKS.md)
+
 ## 30 November 2026
 
 - Panduan memuat 39 halaman. Pustaka IFP memuat 120 konsep, 1.447 rujukan unik dari tujuh platform, dan 794 lembar kerja. Profil rinci DigiEd tetap tersedia di pustaka.

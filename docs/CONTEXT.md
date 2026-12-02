@@ -20,4 +20,4 @@ Data resmi dan aturan diberi tanggal pemeriksaan. Kesimpulan tentang pembelian, 
 
 ## Batas publikasi
 
-Panduan web adalah hasil render sumber yang terdaftar di `src/site/pages.json`. Worker memeriksa sesi sebelum menyajikan isi dan unduhan arsip R2. Berkas Markdown, data kerja, catatan agen, dan catatan riset internal tidak dilayani Worker. Gunakan contoh anonim di repo karena GitHub dapat dibaca publik. Catatan siap isi bekerja di browser. Simpan hasil unduhan di penyimpanan lokal yang sesuai.
+Panduan web adalah hasil render sumber yang terdaftar di `src/site/pages.json`. Worker memeriksa sesi sebelum menyajikan unduhan arsip R2. Administrator menentukan apakah isi panduan juga memerlukan sesi. Berkas Markdown, data kerja, catatan agen, dan catatan riset internal tidak dilayani Worker. Gunakan contoh anonim di repo karena GitHub dapat dibaca publik. Catatan siap isi bekerja di browser. Simpan hasil unduhan di penyimpanan lokal yang sesuai.

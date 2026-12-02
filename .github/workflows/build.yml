@@ -120,24 +120,31 @@ jobs:
             printf '%s %s (harapan %s)\n' "$actual" "$path" "$expected"
             test "$actual" = "$expected"
           }
-          live_login="$RUNNER_TEMP/sigrak-login-public.js"
+          live_edge_css="$RUNNER_TEMP/sigrak-edge.css"
           for attempt in {1..12}; do
-            if curl --fail --max-time 10 --compressed --silent --show-error "$site/assets/scripts/login.js" \
-              --output "$live_login" && cmp -s browser/assets/scripts/login.js "$live_login"; then
+            if curl --fail --max-time 10 --compressed --silent --show-error "$site/assets/styles/edge.css" \
+              --output "$live_edge_css" && cmp -s browser/assets/styles/edge.css "$live_edge_css"; then
               break
             fi
             if [[ "$attempt" == 12 ]]; then
-              echo '::error::Aset login dari build ini belum tersedia di hostname produksi.'
+              echo '::error::Gaya antarmuka akun dari build ini belum tersedia di hostname produksi.'
               exit 1
             fi
             sleep 5
           done
           check_status 200 /login
           check_status 200 /assets/scripts/login.js
-          for path in / /17-sistem-presensi-sekolah.html /akun /unduh/panduan.zip; do
+          for path in /akun /unduh/panduan.zip; do
             check_status 302 "$path"
           done
-          check_status 401 /assets/scripts/search-index.js
+          reader_status="$(curl --retry 3 --retry-connrefused --max-time 10 --silent --show-error \
+            --output /dev/null --write-out '%{http_code}' "$site/")"
+          case "$reader_status" in
+            200) check_status 200 /assets/scripts/search-index.js ;;
+            302) check_status 401 /assets/scripts/search-index.js ;;
+            *) echo "::error::Beranda merespons HTTP $reader_status."; exit 1 ;;
+          esac
+          check_status "$reader_status" /17-sistem-presensi-sekolah.html
           check_status 401 /assets/scripts/account.js
           check_status 404 /README.md
           check_status 404 /docs/CONTEXT.md

@@ -1,3 +1,5 @@
+import type { SubtleCrypto as WorkersSubtleCrypto } from "@cloudflare/workers-types/index";
+
 export type Bindings = {
   ASSETS: Fetcher;
   DB: D1Database;
@@ -13,6 +15,9 @@ export const sessionAge = 8 * 60 * 60;
 export const loginAction = "login";
 const testSiteKey = "1x00000000000000000000AA";
 const testSecretKey = "1x0000000000000000000000000000000AA";
+const passwordIterations = 100_000;
+const encoder = new TextEncoder();
+const workerCrypto = crypto.subtle as WorkersSubtleCrypto;
 
 export function cookieName(env: Bindings) {
   return env.MODE === "development" ? "sigrak_local_session" : "__Host-sigrak_session";
@@ -26,8 +31,7 @@ export function turnstileKeys(env: Bindings) {
 }
 
 export async function sha256(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
 }
 
 export function validCode(value: string) {
@@ -35,7 +39,42 @@ export function validCode(value: string) {
 }
 
 export function newToken() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function derivePassword(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const derived = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: passwordIterations }, key, 256);
+  return hex(new Uint8Array(derived));
+}
+
+export async function hashPassword(password: string) {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  return `pbkdf2-sha256-100000$${salt}$${await derivePassword(password, salt)}`;
+}
+
+export async function matchesPassword(password: string, hash: string) {
+  if (validCode(hash)) {
+    // Existing invitations contain 32 random bytes encoded as a lowercase hex string.
+    const code = password.trim();
+    return validCode(code) && workerCrypto.timingSafeEqual(encoder.encode(hash), encoder.encode(await sha256(code)));
+  }
+  const match = /^pbkdf2-sha256-100000\$([a-f0-9]{32})\$([a-f0-9]{64})$/.exec(hash);
+  if (!match) return false;
+  const derived = await derivePassword(password, match[1]);
+  return workerCrypto.timingSafeEqual(encoder.encode(match[2]), encoder.encode(derived));
+}
+
+export function loginName(value: FormDataEntryValue | null) {
+  return typeof value === "string" && value.length <= 254 ? value.trim().toLowerCase() : "";
+}
+
+export function validUsername(username: string) {
+  return /^[a-z0-9._-]{3,254}$/.test(username);
 }
 
 export async function verifyTurnstile(env: Bindings, secret: string, token: string) {
