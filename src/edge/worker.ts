@@ -2,20 +2,52 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import manifest from "../site/pages.json";
-import { cookieName, newToken, sessionAge, sha256, turnstileKeys, validCode, verifyTurnstile, type Bindings } from "./auth";
+import { cookieName, hashPassword, loginName, matchesPassword, newToken, sessionAge, sha256, turnstileKeys, validCode, validUsername, verifyTurnstile, type Bindings } from "./auth";
 import { accountPage, loginPage } from "./pages";
 
-type Session = { email: string; tokenHash: string };
+type Account = { id: number; email: string; username: string; access_hash: string; is_admin: number };
+type Session = Account & { tokenHash: string };
+type LoginSettings = { login_required: number; turnstile_enabled: number };
 const app = new Hono<{ Bindings: Bindings; Variables: { session: Session } }>({ strict: true });
 const chapterPaths = new Set(manifest.halaman.map(page => "/" + page.alamat));
 const isReaderPage = (path: string) => chapterPaths.has(path) || /^\/ifp-konsep-[a-z0-9-]+\.html$/.test(path);
 const oldChapter = "/12-peta-empat-situs.html";
 const archivePath = "/unduh/panduan.zip";
+const accountAssets = new Set(["/assets/scripts/account.js"]);
 const publicAssets = new Set([
   "/assets/styles/tokens.css", "/assets/styles/base.css", "/assets/styles/edge.css", "/assets/scripts/login.js",
 ]);
 const unixTime = () => Math.floor(Date.now() / 1000);
 const readMethod = (method: string) => method === "GET" || method === "HEAD";
+const loginWindow = 5 * 60;
+const maxLoginAttempts = 12;
+const accountColumns = "a.id, a.email, COALESCE(a.username, a.email) AS username, a.access_hash, a.is_admin";
+
+async function getLoginSettings(db: D1Database) {
+  const settings = await db.prepare("SELECT login_required, turnstile_enabled FROM login_settings WHERE id = 1").first<LoginSettings>();
+  if (!settings) throw new Error("Login settings unavailable");
+  return settings;
+}
+
+async function underLoginLimit(db: D1Database, client: string) {
+  const windowStart = Math.floor(unixTime() / loginWindow) * loginWindow;
+  const result = await db.prepare(`
+    INSERT INTO login_attempts (window_start, client_hash, attempts) VALUES (?, ?, 1)
+    ON CONFLICT (window_start, client_hash) DO UPDATE SET attempts = attempts + 1 WHERE attempts < ?
+  `).bind(windowStart, await sha256(client), maxLoginAttempts).run();
+  return result.meta.changes === 1;
+}
+
+async function readForm(request: Request) {
+  if (request.headers.get("Content-Type")?.split(";", 1)[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
+    return new Response("Format formulir tidak didukung.", { status: 415 });
+  }
+  try {
+    return await request.formData();
+  } catch {
+    return new Response("Formulir tidak dapat dibaca.", { status: 400 });
+  }
+}
 
 function safeNext(value: unknown) {
   if (typeof value !== "string" || value.length > 1024 || /[\\\u0000-\u0020]/.test(value)) return "/";
@@ -51,54 +83,61 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-app.get("/login", c => {
-  const keys = turnstileKeys(c.env);
-  return loginPage(keys?.site ?? null, safeNext(c.req.query("next")), keys ? 200 : 503);
+app.get("/login", async c => {
+  const { turnstile_enabled } = await getLoginSettings(c.env.DB);
+  const keys = turnstile_enabled ? turnstileKeys(c.env) : null;
+  return loginPage(keys?.site ?? null, safeNext(c.req.query("next")), turnstile_enabled && !keys ? 503 : 200);
 });
 
 app.post("/login", bodyLimit({ maxSize: 8192 }), async c => {
-  const keys = turnstileKeys(c.env);
-  if (!keys) return loginPage(null, "/", 503);
-  if (!c.req.header("Content-Type")?.startsWith("application/x-www-form-urlencoded")) {
-    return c.text("Format formulir tidak didukung.", 415);
-  }
-  let form: FormData;
-  try {
-    form = await c.req.formData();
-  } catch {
-    return c.text("Formulir tidak dapat dibaca.", 400);
-  }
+  const { turnstile_enabled } = await getLoginSettings(c.env.DB);
+  const keys = turnstile_enabled ? turnstileKeys(c.env) : null;
+  if (turnstile_enabled && !keys) return loginPage(null, "/", 503);
+  const form = await readForm(c.req.raw);
+  if (form instanceof Response) return form;
   const next = safeNext(form.get("next"));
-  const address = form.get("email");
-  const email = typeof address === "string" && address.length <= 254 ? address.trim() : "";
-  const code = form.get("code");
-  const challenge = form.get("cf-turnstile-response");
+  const username = loginName(form.get("username") ?? form.get("email"));
+  const password = form.get("password") ?? form.get("code");
   const loginError = (status: number, error: string) =>
-    loginPage(keys.site, next, status, { error, email: email.includes("@") ? email : undefined });
-  if (!email || typeof code !== "string" || !validCode(code.trim())) {
-    return loginError(400, "Periksa surel dan kode akses.");
+    loginPage(keys?.site ?? null, next, status, { error, username });
+  if (!username || typeof password !== "string" || !password || password.length > 256) {
+    return loginError(400, "Periksa nama pengguna dan kata sandi.");
   }
-  if (typeof challenge !== "string" || !challenge || challenge.length > 2048) {
-    return loginError(400, "Selesaikan pemeriksaan Turnstile sebelum masuk.");
+  if (keys) {
+    const challenge = form.get("cf-turnstile-response");
+    if (typeof challenge !== "string" || !challenge || challenge.length > 2048) {
+      return loginError(400, "Selesaikan pemeriksaan Turnstile sebelum masuk.");
+    }
+    try {
+      if (!await verifyTurnstile(c.env, keys.secret, challenge)) {
+        return loginError(400, "Pemeriksaan Turnstile belum berhasil. Coba lagi.");
+      }
+    } catch {
+      return loginError(503, "Pemeriksaan Turnstile sedang tidak tersedia. Coba lagi.");
+    }
+  } else if (!await underLoginLimit(c.env.DB, c.req.header("CF-Connecting-IP") ?? "local")) {
+    const response = await loginError(429, "Terlalu banyak percobaan masuk. Coba lagi dalam beberapa menit.");
+    response.headers.set("Retry-After", String(loginWindow - unixTime() % loginWindow));
+    return response;
   }
-  let verified: boolean;
-  try {
-    verified = await verifyTurnstile(c.env, keys.secret, challenge);
-  } catch {
-    return loginError(503, "Pemeriksaan Turnstile sedang tidak tersedia. Coba lagi.");
-  }
-  if (!verified) {
-    return loginError(400, "Pemeriksaan Turnstile belum berhasil. Coba lagi.");
-  }
+  const account = await c.env.DB.prepare(`
+    SELECT ${accountColumns} FROM accounts a
+    WHERE COALESCE(a.username, a.email) COLLATE NOCASE = ? AND a.active = 1
+  `).bind(username).first<Account>();
+  const badCredentials = "Nama pengguna atau kata sandi tidak sesuai.";
+  if (!account || !await matchesPassword(password, account.access_hash)) return loginError(401, badCredentials);
   const token = newToken();
   const tokenHash = await sha256(token);
   const cookie = cookieName(c.env);
   const previous = getCookie(c, cookie);
-  const insert = c.env.DB.prepare(
-    "INSERT INTO sessions (token_hash, account_id, expires_at) SELECT ?, id, ? FROM accounts WHERE email = ? AND access_hash = ? AND active = 1",
-  ).bind(tokenHash, unixTime() + sessionAge, email.toLowerCase(), await sha256(code.trim()));
+  const insert = c.env.DB.prepare(`
+    INSERT INTO sessions (token_hash, account_id, expires_at)
+    SELECT ?, id, ? FROM accounts
+    WHERE id = ? AND COALESCE(username, email) COLLATE NOCASE = ? AND access_hash = ? AND active = 1
+      AND (? = 1 OR (SELECT turnstile_enabled FROM login_settings WHERE id = 1) = 0)
+  `).bind(tokenHash, unixTime() + sessionAge, account.id, username, account.access_hash, turnstile_enabled);
   const result = await insert.run();
-  if (!result.meta.changes) return loginError(401, "Surel atau kode akses tidak sesuai.");
+  if (!result.meta.changes) return loginError(409, "Pengaturan masuk berubah. Coba lagi.");
   if (previous && validCode(previous)) {
     await c.env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(previous)).run();
   }
@@ -113,22 +152,29 @@ app.use("*", async (c, next) => {
   const method = c.req.method;
   const path = url.pathname;
   if (readMethod(method) && publicAssets.has(path)) return c.env.ASSETS.fetch(c.req.raw);
-  const page = path === "/" || isReaderPage(path) || path === oldChapter || path === "/akun";
+  const reader = path === "/" || isReaderPage(path) || path === oldChapter;
+  const page = reader || path === "/akun";
   const asset = path.startsWith("/assets/");
-  if (!(readMethod(method) && (page || asset || path === archivePath)) && !(path === "/logout" && method === "POST")) {
+  const accountAction = method === "POST" && ["/akun/kredensial", "/akun/akses", "/logout"].includes(path);
+  if (!(readMethod(method) && (page || asset || path === archivePath)) && !accountAction) {
     return c.notFound();
   }
   const token = getCookie(c, cookieName(c.env));
   if (token && validCode(token)) {
     const tokenHash = await sha256(token);
-    const account = await c.env.DB.prepare(
-      "SELECT a.email FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ? AND a.active = 1",
-    ).bind(tokenHash, unixTime()).first<{ email: string }>();
+    const account = await c.env.DB.prepare(`
+      SELECT ${accountColumns} FROM sessions s JOIN accounts a ON a.id = s.account_id
+      WHERE s.token_hash = ? AND s.expires_at > ? AND a.active = 1
+    `).bind(tokenHash, unixTime()).first<Account>();
     if (account) {
-      c.set("session", { email: account.email, tokenHash });
+      c.set("session", { ...account, tokenHash });
       await next();
       return;
     }
+  }
+  if ((reader || (asset && !accountAssets.has(path))) && !(await getLoginSettings(c.env.DB)).login_required) {
+    await next();
+    return;
   }
   if (page || path === archivePath) {
     return c.redirect("/login?" + new URLSearchParams({ next: safeNext(path + url.search) }), 302);
@@ -142,7 +188,79 @@ app.post("/logout", async c => {
   return c.redirect("/login", 303);
 });
 
-app.get("/akun", c => accountPage(c.get("session").email));
+async function showAccount(env: Bindings, session: Session, feedback: { notice?: string; error?: string } = {}, status = 200) {
+  const settings = await getLoginSettings(env.DB);
+  return accountPage({
+    username: session.username,
+    admin: session.is_admin === 1,
+    loginRequired: settings.login_required === 1,
+    turnstileEnabled: settings.turnstile_enabled === 1,
+    turnstileConfigured: turnstileKeys(env) !== null,
+  }, feedback, status);
+}
+
+app.get("/akun", c => {
+  const notice = c.req.query("tersimpan");
+  return showAccount(c.env, c.get("session"), {
+    notice: notice === "kredensial" ? "Kredensial masuk diperbarui." : notice === "akses" ? "Pengaturan akses disimpan." : undefined,
+  });
+});
+
+app.post("/akun/kredensial", bodyLimit({ maxSize: 8192 }), async c => {
+  const session = c.get("session");
+  const form = await readForm(c.req.raw);
+  if (form instanceof Response) return form;
+  const username = loginName(form.get("username"));
+  const current = form.get("currentPassword");
+  const password = form.get("newPassword") ?? "";
+  const confirmation = form.get("confirmPassword") ?? "";
+  const error = (status: number, message: string) => showAccount(c.env, session, { error: message }, status);
+  if (username !== session.email && !validUsername(username)) {
+    return error(400, "Gunakan nama pengguna yang valid atau surel undangan Anda.");
+  }
+  if (typeof current !== "string" || !current || current.length > 256) return error(400, "Isi kata sandi saat ini.");
+  if (typeof password !== "string" || (password && (password.length < 15 || password.length > 256))) {
+    return error(400, "Kata sandi baru harus berisi 15–256 karakter.");
+  }
+  if (password !== confirmation) return error(400, "Konfirmasi kata sandi baru belum cocok.");
+  if (!await matchesPassword(current, session.access_hash)) return error(400, "Kata sandi saat ini tidak sesuai.");
+  if (!password && username === session.username) return c.redirect("/akun", 303);
+  const db = c.env.DB;
+  const [updated] = await db.batch([
+    db.prepare(`
+      UPDATE OR IGNORE accounts SET username = ?, access_hash = ?
+      WHERE id = ? AND active = 1 AND access_hash = ? AND COALESCE(username, email) = ?
+        AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND account_id = accounts.id AND expires_at > ?)
+    `).bind(username, password ? await hashPassword(password) : session.access_hash,
+      session.id, session.access_hash, session.username, session.tokenHash, unixTime()),
+    // In this transaction, changes() is the result of the credential update above.
+    db.prepare("DELETE FROM sessions WHERE account_id = ? AND token_hash <> ? AND changes() = 1")
+      .bind(session.id, session.tokenHash),
+  ]);
+  if (!updated.meta.changes) return error(409, "Nama pengguna sudah dipakai atau akun telah berubah.");
+  return c.redirect("/akun?tersimpan=kredensial", 303);
+});
+
+app.post("/akun/akses", bodyLimit({ maxSize: 8192 }), async c => {
+  const session = c.get("session");
+  if (!session.is_admin) return c.text("Pengaturan ini hanya untuk administrator.", 403);
+  const form = await readForm(c.req.raw);
+  if (form instanceof Response) return form;
+  const login = form.get("loginRequired");
+  const turnstile = form.get("turnstileEnabled");
+  const error = (status: number, message: string) => showAccount(c.env, session, { error: message }, status);
+  if ((login !== "0" && login !== "1") || (turnstile !== "0" && turnstile !== "1")) {
+    return error(400, "Pilih pengaturan akses dan Turnstile.");
+  }
+  if (turnstile === "1" && !turnstileKeys(c.env)) return error(400, "Kunci Turnstile belum tersedia.");
+  const result = await c.env.DB.prepare(`
+    UPDATE login_settings SET login_required = ?, turnstile_enabled = ? WHERE id = 1
+      AND EXISTS (SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account_id
+        WHERE s.token_hash = ? AND s.expires_at > ? AND a.active = 1 AND a.is_admin = 1)
+  `).bind(Number(login), Number(turnstile), session.tokenHash, unixTime()).run();
+  if (!result.meta.changes) return c.text("Sesi administrator diperlukan.", 403);
+  return c.redirect("/akun?tersimpan=akses", 303);
+});
 
 app.get(archivePath, async c => {
   const key = `panduan/${c.env.RELEASE_ID}.zip`;
@@ -165,19 +283,19 @@ app.get("*", async c => {
   if (url.pathname === "/") url.pathname = "/index.html";
   const response = await c.env.ASSETS.fetch(new Request(url, c.req.raw));
   if (!response.ok || !isReaderPage(url.pathname) || !response.body) return response;
-  const email = c.get("session").email;
-  // The signed-in reader gets an account link that reader.js enhances on demand.
-  return new HTMLRewriter()
+  const session = c.get("session");
+  const reader = new HTMLRewriter()
     .on("head", { element(element) {
       element.append('<link rel="stylesheet" href="/assets/styles/edge.css">', { html: true });
     } })
     .on("#chapters", { element(element) {
-      element.before('<div id="edge-account"><a class="edge-button edge-account-trigger" href="/akun">Akun</a></div>', { html: true });
-    } })
-    .on("body", { element(element) {
-      element.setAttribute("data-account-email", email);
-    } })
-    .transform(response);
+      const label = session ? "Akun" : "Masuk";
+      element.before(`<div id="edge-account"><a class="edge-button edge-account-trigger" href="/akun">${label}</a></div>`, { html: true });
+    } });
+  if (session) reader.on("body", { element(element) {
+    element.setAttribute("data-account-email", session.username);
+  } });
+  return reader.transform(response);
 });
 
 app.notFound(async c => {
@@ -193,6 +311,10 @@ app.onError((error, c) => {
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Bindings) {
-    await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(unixTime()).run();
+    const now = unixTime();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
+      env.DB.prepare("DELETE FROM login_attempts WHERE window_start < ?").bind(now - loginWindow),
+    ]);
   },
 } satisfies ExportedHandler<Bindings>;

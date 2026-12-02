@@ -1,6 +1,6 @@
 # Jalankan dan deploy Riset SIGRAK di Cloudflare Workers
 
-Hono menjalankan aplikasi di edge. Worker memeriksa sesi sebelum menyajikan bab, indeks pencarian, gambar, skrip, dan arsip. React merender halaman masuk dan akun. Kontrol akun di pembaca memakai Radix Dialog, pola komponen Shadcn Studio, dan Hugeicons. D1 menyimpan akun undangan dan sesi. R2 menyimpan ZIP panduan luring. Login memakai kode akses acak per akun dan validasi Turnstile di server.
+Hono menjalankan aplikasi di edge. Worker memeriksa sesi untuk mengakses akun dan arsip, serta untuk membaca panduan saat login diwajibkan. React merender halaman masuk dan akun. Kontrol akun di pembaca memakai Radix Dialog, pola komponen Shadcn Studio, dan Hugeicons. D1 menyimpan akun, sesi, dan pengaturan akses. R2 menyimpan ZIP panduan luring. Login menerima kode undangan atau kata sandi pengguna dan memvalidasi Turnstile di server saat diaktifkan.
 
 Build, tes, deploy, dan pengelolaan akun produksi bisa dijalankan dari GitHub Actions. Lakukan penyiapan awal melalui dashboard Cloudflare dan GitHub.
 
@@ -44,14 +44,16 @@ Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16)
 ```
 
 1. Di **Settings → Secrets and variables → Actions**, tambahkan secret `SIGRAK_ACCOUNT_EMAIL` berisi surel pengguna dan secret `SIGRAK_INVITE_CODE` berisi kode acak tadi.
-2. Di **Actions → Kelola akun SIGRAK → Run workflow**, pilih cabang `main` dan aksi `grant`. Workflow memakai token Cloudflare dan database D1 dari langkah 2. Workflow menyimpan hash kode di D1.
+2. Di **Actions → Kelola akun SIGRAK → Run workflow**, pilih cabang `main` dan aksi `grant`. Centang **administrator** untuk memberi akun wewenang mengubah pengaturan akses dan Turnstile. Workflow memakai token Cloudflare dan database D1 dari langkah 2. Workflow menyimpan hash kode di D1.
 3. Setelah job lulus, hapus kedua secret sementara. Sampaikan kode kepada pengguna lewat kanal pribadi. Pengguna masuk dengan surel dan kode tersebut. Sesi berakhir setelah delapan jam atau ketika pengguna keluar.
 
-Untuk mengganti kode, ulangi `grant` dengan kode acak baru. Untuk mencabut akses, isi `SIGRAK_ACCOUNT_EMAIL`, pilih aksi `revoke`, lalu hapus secret sementara setelah job lulus. Penggantian kode dan pencabutan akses juga mengakhiri sesi yang sedang aktif. Siapkan pasangan secret untuk satu pengguna setiap kali dan tunggu job selesai sebelum menggantinya untuk pengguna lain. [Workflow akun](../.github/workflows/accounts.yml) · [Menjalankan workflow manual](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+Untuk memulihkan kata sandi, ulangi `grant` dengan kode acak baru dan gunakan surel undangan sebagai `SIGRAK_ACCOUNT_EMAIL`. Akun masuk dengan nama pengguna yang sedang berlaku dan kode baru. Untuk mencabut akses, isi `SIGRAK_ACCOUNT_EMAIL`, pilih aksi `revoke`, lalu hapus secret sementara setelah job lulus. Pemulihan dan pencabutan akses mengakhiri sesi yang sedang aktif. Pencabutan juga menghapus peran administrator. Siapkan pasangan secret untuk satu pengguna setiap kali dan tunggu job selesai sebelum menggantinya untuk pengguna lain. [Workflow akun](../.github/workflows/accounts.yml) · [Menjalankan workflow manual](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+Di **Akun → Pengaturan akun**, pengguna dapat mengganti nama pengguna dan kata sandi dengan mengisi kata sandi atau kode akses saat ini. Perubahan mengakhiri sesi di perangkat lain. Di bagian **Akses panduan**, administrator dapat membuka bab dan aset pembaca untuk umum serta menonaktifkan Turnstile secara terpisah. Halaman akun dan unduhan ZIP selalu memerlukan login. Migrasi mengaktifkan kedua pengaturan secara bawaan. Kunci widget tetap dikelola melalui konfigurasi deploy.
 
 ## 4. Periksa produksi dan siapkan pemulihan
 
-1. Buka hostname produksi dalam jendela privat. URL utama dan URL bab harus mengarah ke halaman masuk. Indeks pencarian langsung di `/assets/scripts/search-index.js` harus merespons 401. Berkas sumber seperti `/README.md` harus merespons 404.
+1. Buka hostname produksi dalam jendela privat. Saat login diwajibkan, URL utama dan URL bab harus mengarah ke halaman masuk, dan `/assets/scripts/search-index.js` harus merespons 401. Saat panduan dibuka untuk umum, bab dan indeks pencarian harus merespons 200. Akun dan unduhan ZIP harus mengarah ke halaman masuk dalam kedua mode. Berkas sumber seperti `/README.md` harus merespons 404.
 2. Masuk lewat `/17-sistem-presensi-sekolah.html` dengan akun undangan. Selesaikan Turnstile dan pastikan browser kembali ke bab yang diminta. Periksa pencarian, menu ponsel, dan dialog **Akun**.
 3. Unduh ZIP dari akun dan buka `index.html` setelah ekstraksi. Arsip dapat dibaca luring setelah disimpan di perangkat. Kelola salinan sesuai kebutuhan akses tim.
 4. Keluar dan buka ulang URL bab atau unduhan. Permintaan perlu masuk kembali. Uji pencabutan akun dengan sesi yang masih aktif.
@@ -68,7 +70,7 @@ npm ci
 python -m pip install --requirement requirements.txt
 npm run build
 npm run db:local
-npm run account -- grant operator@example.com --local
+npm run account -- grant operator@example.com --local --admin
 npm run dev
 ```
 

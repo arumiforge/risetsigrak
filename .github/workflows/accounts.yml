@@ -10,6 +10,10 @@ on:
         options:
           - grant
           - revoke
+      administrator:
+        description: Beri peran administrator saat memilih grant
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +45,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           ACCOUNT_ACTION: ${{ inputs.action }}
+          ACCOUNT_ADMIN: ${{ inputs.administrator }}
           SIGRAK_ACCOUNT_EMAIL: ${{ secrets.SIGRAK_ACCOUNT_EMAIL }}
           SIGRAK_INVITE_CODE: ${{ inputs.action == 'grant' && secrets.SIGRAK_INVITE_CODE || '' }}
         run: |
@@ -48,7 +53,11 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Tambahkan CLOUDFLARE_ACCOUNT_ID}"
           : "${SIGRAK_ACCOUNT_EMAIL:?Tambahkan GitHub secret SIGRAK_ACCOUNT_EMAIL}"
           case "$ACCOUNT_ACTION" in
-            grant) npm run --silent account -- grant "$SIGRAK_ACCOUNT_EMAIL" --remote --code-from-env ;;
+            grant)
+              options=(--code-from-env)
+              if [[ "$ACCOUNT_ADMIN" == true ]]; then options+=(--admin); fi
+              npm run --silent account -- grant "$SIGRAK_ACCOUNT_EMAIL" --remote "${options[@]}"
+              ;;
             revoke) npm run --silent account -- revoke "$SIGRAK_ACCOUNT_EMAIL" --remote ;;
             *) exit 2 ;;
           esac
