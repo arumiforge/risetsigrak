@@ -115,7 +115,7 @@
   document.getElementById('close-search').addEventListener('click', closeSearch);
   document.getElementById('print').addEventListener('click', () => window.print());
 
-  const account = document.querySelector('#edge-account a');
+  const account = document.getElementById('edge-account');
   if (account && document.body.dataset.accountEmail) {
     let opening = false;
     account.setAttribute('aria-haspopup', 'dialog');

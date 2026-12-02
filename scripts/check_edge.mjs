@@ -137,8 +137,8 @@ INSERT INTO accounts (email, access_hash, username) VALUES ('pengguna@example.co
   assert.equal(reader.status, 200);
   assert.equal(reader.headers.get("Cache-Control"), "private, no-store");
   const readerHtml = await reader.text();
-  assert.match(readerHtml, /id="edge-account"/);
-  assert.match(readerHtml, /href="\/akun"/);
+  const readerHeader = readerHtml.match(/<header class="studio-header">.*?<\/header>/s)?.[0] ?? "";
+  assert.match(readerHeader, /<a id="edge-account"[^>]*href="\/akun">Akun<\/a>/);
   assert.doesNotMatch(readerHtml, /src="[^\"]*(?:search-index|account)\.js"/);
   const accountHtml = await (await request("/akun", { headers })).text();
   assert.match(accountHtml, /uji@example\.com/);

@@ -37,10 +37,10 @@ function AccountDialog({ trigger, remove }: { trigger: HTMLAnchorElement; remove
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </Dialog.Close>
           <div className="edge-account-actions">
+            <a className="edge-button" href="/akun#credentials-title">Ganti kata sandi</a>
             <a className="edge-button" href="/unduh/panduan.zip">
               <HugeiconsIcon icon={Download01Icon} size={18} aria-hidden="true" /> Unduh panduan luring
             </a>
-            <a className="edge-button" href="/akun">Pengaturan akun</a>
             <form action="/logout" method="post">
               <button className="edge-button edge-primary" type="submit">Keluar</button>
             </form>

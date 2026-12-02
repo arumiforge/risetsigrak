@@ -54,11 +54,16 @@
 .edge-login-card .edge-form .edge-button { min-height: 2.75rem; }
 .edge-retry { justify-self: start; }
 .edge-account-actions form > button { width: 100%; }
-#edge-account { padding: .2rem 0 .6rem; }
-.edge-account-trigger { width: 100%; justify-content: flex-start; }
+.studio-header .searchbox { margin-inline-start: auto; }
+#edge-account { flex: none; font-size: .85rem; }
 .edge-overlay { position: fixed; inset: 0; z-index: 100; background: var(--modal-overlay); }
 .edge-dialog { position: fixed; z-index: 101; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
 .edge-dialog-close { position: absolute; top: .65rem; right: .65rem; padding: .4rem; min-height: 2rem; }
+
+@media (max-width: 800px) {
+  .studio-header .searchbox { flex-basis: 8rem; }
+  #edge-account { min-height: 2.75rem; }
+}
 
 @media (max-width: 24rem) {
   .edge-account-page .edge-account-actions { display: grid; }
